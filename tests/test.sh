@@ -47,7 +47,7 @@ mkdir -p "$t/bin" "$t/home" "$t/repo"
 cp install.sh "$t/repo/"
 printf '#!/bin/bash\necho "local script ran"\nmkdir -p "$HOME/node" && touch "$HOME/node/bin" && chmod +x "$HOME/node/bin"\n' >"$t/repo/local.sh"
 echo 'fakenode apt:- pixi:- script:local.sh unless:$HOME/node/bin' >"$t/repo/packages.txt"
-echo 'faketool apt:- pixi:- curl:https://example.invalid/i.sh env:A=1,DEST=$HOME/.local/bin args:--x,$HOME/y' >>"$t/repo/packages.txt"
+echo 'faketool apt:- pixi:- curl:https://example.invalid/i.sh env:A=1,DEST=$HOME/.local/bin args:--x,$HOME/y tty:no' >>"$t/repo/packages.txt"
 cat >"$t/bin/sudo" <<'STUB'
 #!/bin/sh
 [ "$1" != -n ] || shift
@@ -64,6 +64,7 @@ echo "args: $*"
 mkdir -p "$DEST" && printf '#!/bin/sh\n' >"$DEST/faketool" && chmod +x "$DEST/faketool"
 SCRIPT
 STUB
+printf '#!/bin/sh\n[ "$1" = -w ] && shift\necho "no terminal"\nexec "$@"\n' >"$t/bin/setsid"
 chmod +x "$t"/bin/*
 for run in first second; do
     env -i HOME="$t/home" PATH="$t/bin:/usr/bin:/bin" "$t/repo/install.sh" --apt >"$t/$run" || fail "$run run"
@@ -71,6 +72,7 @@ done
 grep -qx 'installer ran: A=1' "$t/first" || fail "installer did not run"
 grep -qx 'present: faketool' "$t/second" || fail "second run did not skip"
 grep -qx "args: --x $t/home/y" "$t/first" || fail "installer arguments"
+[ "$(grep -cx 'no terminal' "$t/first")" = 1 ] || fail "tty:no not applied once"
 grep -qx 'local script ran' "$t/first" || fail "local script did not run"
 grep -qx 'present: bin' "$t/second" || fail "path in unless: not honored"
 
