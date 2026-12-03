@@ -1,7 +1,0 @@
-zsh
-tmux
-nvim
-ripgrep
-fd-find
-fzf
-jq

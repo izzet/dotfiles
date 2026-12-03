@@ -1,3 +1,6 @@
+# Machine-specific variables needed below, such as PIXI_HOME (not tracked)
+[[ -f ~/.zshrc.env.local ]] && source ~/.zshrc.env.local
+
 # Environment
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:${PIXI_HOME:-$HOME/.pixi}/bin:$PATH"
 
@@ -40,9 +43,12 @@ alias ...='cd ../..'
 
 # Plugins (skipped where not installed)
 for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
-  [[ -f /usr/share/$plugin/$plugin.zsh ]] && source /usr/share/$plugin/$plugin.zsh
+  for file in /usr/share/$plugin/$plugin.zsh \
+      ${PIXI_HOME:-$HOME/.pixi}/envs/$plugin/share/zsh/plugins/$plugin/$plugin.zsh; do
+    if [[ -f $file ]]; then source $file; break; fi
+  done
 done
-unset plugin
+unset plugin file
 
 # Machine-specific settings (not tracked)
 [[ -f ~/.zshrc.local ]] && source ~/.zshrc.local

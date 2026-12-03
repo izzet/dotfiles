@@ -14,10 +14,19 @@ Then install the tools:
 
     "$(~/.local/bin/chezmoi source-path)/../install.sh"
 
-`install.sh` uses apt (`packages.txt`) if you have root on Debian, Ubuntu or
-WSL, and pixi (`packages-pixi.txt`) otherwise. Force one with `--apt` or
-`--pixi`, and preview with `--dry-run`. Set `PIXI_HOME` first if your home
-quota is small, and set it in `~/.zshrc.local` too.
+`install.sh` uses apt if you have root on Debian, Ubuntu or WSL, and pixi
+otherwise. Both read `packages.txt`.
+
+    install.sh                      # untagged packages only
+    install.sh --tags=hpc,perf      # plus these groups (python, hpc, perf, all)
+    install.sh --dry-run            # preview
+
+Set `DOTFILES_TAGS` to avoid repeating the tags on a machine. With pixi,
+anything the system or an environment module already provides is not installed;
+`--all` overrides that. Modules are matched by name, so check the report.
+
+If your home quota is small, put `export PIXI_HOME=/path` in
+`~/.zshrc.env.local`, and export it before running `install.sh`.
 
 If `chsh` is not allowed, add this to the end of `~/.bashrc`:
 
@@ -27,7 +36,7 @@ zsh must be on `PATH` at that point (for pixi, `~/.pixi/bin`).
 
 ## Not tracked
 
-Per-machine settings: `~/.zshrc.local`, `~/.gitconfig.local`,
+Per-machine settings: `~/.zshrc.env.local`, `~/.zshrc.local`, `~/.gitconfig.local`,
 `~/.ssh/config.local`. Never add private keys or tokens.
 
 ## Daily use
