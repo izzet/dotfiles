@@ -1,9 +1,10 @@
-# <apt name> [pixi:<name>] [apt:-] [cmd:<command>,...] [module:<name>,...] [tag:<tag>,...]
+# <apt name> [pixi:<name>] [apt:-] [unless:<command>,...] [module:<name>,...] [tag:<tag>,...]
 #            [curl:<url>] [env:<KEY=value>,...]
 #
 # pixi:<name>  name on conda-forge, if different. pixi:- means never use pixi.
 # apt:-        not available from apt.
-# cmd:<...>    command that shows it is already present, if not the name.
+# unless:<...> skip if one of these commands exists (default: the name).
+#              apt mode leaves that to apt, except for curl installers.
 # module:<...> environment module names that provide it, if different.
 # curl:<url>   installer script, run only where apt (or pixi) is marked "-".
 # env:<...>    variables for that installer only. $HOME is expanded. Values
@@ -11,19 +12,19 @@
 # tag:<...>    install only with --tags. No tag (or tag:-) means always.
 
 # --- always ---
-build-essential          pixi:-             cmd:make            module:gcc
+build-essential          pixi:-             unless:make            module:gcc
 git
 gh
 curl
 wget
-openssh-client           pixi:openssh       cmd:ssh
+openssh-client           pixi:openssh       unless:ssh
 zsh
 zsh-autosuggestions
 zsh-syntax-highlighting
 tmux
-neovim                   pixi:nvim          cmd:nvim
-ripgrep                  cmd:rg
-fd-find                  cmd:fd,fdfind
+neovim                   pixi:nvim          unless:nvim
+ripgrep                  unless:rg
+fd-find                  unless:fd,fdfind
 fzf
 jq
 htop
@@ -33,34 +34,34 @@ unzip
 zip
 ca-certificates          pixi:-
 cmake
-ninja-build              pixi:ninja         cmd:ninja
+ninja-build              pixi:ninja         unless:ninja
 pkg-config
-python3                  pixi:python        cmd:python3         module:python
+python3                  pixi:python        unless:python3         module:python
 python3-venv             pixi:-
-python3-pip              pixi:pip           cmd:pip3
+python3-pip              pixi:pip           unless:pip3
 clang                                                           module:llvm,clang
 gdb
 
 # --- python ---
 pipx                                                            tag:python
-ipython3                 pixi:ipython       cmd:ipython3,ipython tag:python
+ipython3                 pixi:ipython       unless:ipython3,ipython tag:python
 python3-dev              pixi:-                                 tag:python
 uv                       apt:-  curl:https://astral.sh/uv/install.sh  env:UV_NO_MODIFY_PATH=1  tag:python
 
 # --- hpc ---
 # MPI is left to apt or the site's modules: a generic build can miss the
 # cluster's interconnect and scheduler.
-openmpi-bin              pixi:-             cmd:mpirun          module:openmpi,mpich,mpi tag:hpc
-libopenmpi-dev           pixi:-             cmd:mpicc           module:openmpi,mpich,mpi tag:hpc
-hdf5-tools               pixi:hdf5          cmd:h5dump          tag:hpc
-hwloc                    pixi:libhwloc      cmd:lstopo-no-graphics,lstopo module:hwloc tag:hpc
+openmpi-bin              pixi:-             unless:mpirun          module:openmpi,mpich,mpi tag:hpc
+libopenmpi-dev           pixi:-             unless:mpicc           module:openmpi,mpich,mpi tag:hpc
+hdf5-tools               pixi:hdf5          unless:h5dump          tag:hpc
+hwloc                    pixi:libhwloc      unless:lstopo-no-graphics,lstopo module:hwloc tag:hpc
 numactl                                                         tag:hpc
 
 # --- perf and benchmarking ---
-linux-perf               cmd:perf                               tag:perf
+linux-perf               unless:perf                               tag:perf
 valgrind                                                        tag:perf
 strace                                                          tag:perf
 hyperfine                                                       tag:perf
-sysstat                  cmd:iostat                             tag:perf
+sysstat                  unless:iostat                             tag:perf
 fio                                                             tag:perf
 iperf3                   pixi:iperf                             tag:perf

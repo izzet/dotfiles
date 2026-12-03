@@ -63,7 +63,7 @@ packages() {
             case $field in
                 apt:*) apt=${field#apt:} ;;
                 pixi:*) pixi=${field#pixi:} ;;
-                cmd:*) cmds=${field#cmd:} ;;
+                unless:*) cmds=${field#unless:} ;;
                 module:*) mods=${field#module:} ;;
                 tag:*) tag=${field#tag:} ;;
                 curl:*) url=${field#curl:} ;;
