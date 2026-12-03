@@ -2,18 +2,22 @@
 
 Managed with [chezmoi](https://www.chezmoi.io). Files under `home/` map to `~`.
 
-## New machine with root (Debian, Ubuntu, WSL)
+## New machine
 
-Install chezmoi (not in Debian trixie's repositories; use the `.deb` from its
-GitHub releases or the one-line installer below), then:
+Install chezmoi. Without root, this also fetches the repo and applies it:
 
-    chezmoi init --apply git@github.com:<user>/dotfiles.git
-    xargs sudo apt-get install -y < "$(chezmoi source-path)/../packages.txt"
+    sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin" init <repo-url>
+    ~/.local/bin/chezmoi diff
+    ~/.local/bin/chezmoi apply
 
-## New machine without root (clusters)
+Then install the tools:
 
-    sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin" init --apply <repo-url>
-    "$(~/.local/bin/chezmoi source-path)/../bootstrap-tools.sh"
+    "$(~/.local/bin/chezmoi source-path)/../install.sh"
+
+`install.sh` uses apt (`packages.txt`) if you have root on Debian, Ubuntu or
+WSL, and pixi (`packages-pixi.txt`) otherwise. Force one with `--apt` or
+`--pixi`, and preview with `--dry-run`. Set `PIXI_HOME` first if your home
+quota is small, and set it in `~/.zshrc.local` too.
 
 If `chsh` is not allowed, add this to the end of `~/.bashrc`:
 
