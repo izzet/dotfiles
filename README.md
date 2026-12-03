@@ -25,6 +25,10 @@ Set `DOTFILES_TAGS` to avoid repeating the tags on a machine. With pixi,
 anything the system or an environment module already provides is not installed;
 `--all` overrides that. Modules are matched by name, so check the report.
 
+Running it again only installs what is missing; it does not upgrade. A package
+that apt or pixi lacks can name a `curl:` installer and `env:` variables for it
+(see the top of `packages.txt`). Update those tools with their own commands.
+
 If your home quota is small, put `export PIXI_HOME=/path` in
 `~/.zshrc.env.local`, and export it before running `install.sh`.
 

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Install the tools in packages.txt: apt where we have root on a Debian-like
-# system, otherwise pixi in the home directory.
+# system, otherwise pixi in the home directory. Packages that source lacks can
+# name a curl installer. Running it again only installs what is missing.
 set -eu
 
 usage() {
@@ -53,11 +54,11 @@ selected() {
     return 1
 }
 
-# Print "apt-name pixi-name commands module-names" for each selected package.
+# Print "apt-name pixi-name commands module-names url env", "-" for no url/env. for each selected package.
 packages() {
     sed 's/#.*//' "$list" | while read -r name rest; do
         [ -n "$name" ] || continue
-        apt=$name pixi=$name cmds= mods= tag=
+        apt=$name pixi=$name cmds= mods= tag= url=- vars=-
         for field in $rest; do
             case $field in
                 apt:*) apt=${field#apt:} ;;
@@ -65,6 +66,11 @@ packages() {
                 cmd:*) cmds=${field#cmd:} ;;
                 module:*) mods=${field#module:} ;;
                 tag:*) tag=${field#tag:} ;;
+                curl:*) url=${field#curl:} ;;
+                env:*)
+                    [ "$vars" = - ] || { echo "packages.txt: use one env: field for $name" >&2; exit 1; }
+                    vars=${field#env:}
+                    ;;
                 *) echo "packages.txt: bad field '$field' for $name" >&2; exit 1 ;;
             esac
         done
@@ -75,7 +81,7 @@ packages() {
         if [ -z "$mods" ]; then
             if [ "$pixi" = - ]; then mods=$name; else mods=$pixi,${cmds%%,*}; fi
         fi
-        echo "$apt $pixi $cmds $mods"
+        echo "$apt $pixi $cmds $mods $url $vars"
     done
 }
 
@@ -104,6 +110,35 @@ present() {
     return 1
 }
 
+# Download the installer at $1 and run it with the comma-separated KEY=value
+# pairs in $2. The list is never passed to eval.
+run_installer() {
+    url=$1 vars=$2
+    set -f
+    old_ifs=$IFS
+    IFS=,
+    set --
+    for pair in $vars; do
+        [ "$pair" != - ] || continue
+        case $pair in
+            [A-Za-z_]*=*) ;;
+            *) echo "bad env entry: $pair" >&2; IFS=$old_ifs; set +f; return 1 ;;
+        esac
+        set -- "$@" "$(printf '%s\n' "$pair" | sed "s|[$]HOME|$HOME|g")"
+    done
+    IFS=$old_ifs
+    set +f
+    if [ -n "$dry_run" ]; then
+        echo "would run installer: $url${1:+ with $*}"
+        return 0
+    fi
+    script=$(mktemp) || return 1
+    status=0
+    { curl -fsSL "$url" -o "$script" && env "$@" sh "$script"; } </dev/null || status=1
+    rm -f "$script"
+    return $status
+}
+
 # Print the first environment module named like one of the arguments.
 # "module" is a shell function, so ask a login shell.
 find_module() {
@@ -127,7 +162,12 @@ if [ -z "$mode" ]; then
 fi
 echo "Installing with $mode${tags:+ (tags: $tags)}"
 
+# So tools installed earlier are found even if the shell does not list these.
+PATH="$PATH:$HOME/.local/bin:$HOME/.cargo/bin:${PIXI_HOME:-$HOME/.pixi}/bin"
+export PATH
+
 wanted=$(packages)
+installers=
 skipped=
 modules=
 failed=
@@ -137,9 +177,16 @@ nl='
 if [ "$mode" = apt ]; then
     [ -n "$dry_run" ] || as_root apt-get update
     install=
-    while read -r apt pixi cmds mods; do
+    while read -r apt pixi cmds mods url vars; do
         if [ "$apt" = - ]; then
-            skipped="$skipped  $pixi: not available from apt$nl"
+            name=${cmds%%,*}
+            if [ "$url" = - ]; then
+                skipped="$skipped  $name: not available from apt$nl"
+            elif present "$cmds"; then
+                echo "present: $name"
+            else
+                installers="$installers$name $url $vars$nl"
+            fi
         elif [ -z "$dry_run" ] && ! apt-cache show "$apt" >/dev/null 2>&1; then
             failed="$failed  $apt: apt has no such package here$nl"
         else
@@ -150,9 +197,9 @@ $wanted
 LIST
     # Word splitting is intended: one argument per package.
     if [ -n "$dry_run" ]; then
-        echo "would run: apt-get install -y$install"
+        echo "would run: apt-get install -y --no-upgrade$install"
     else
-        as_root apt-get install -y $install || failed="$failed  apt-get install failed, see above$nl"
+        as_root apt-get install -y --no-upgrade $install || failed="$failed  apt-get install failed, see above$nl"
     fi
 else
     PIXI_HOME="${PIXI_HOME:-$HOME/.pixi}"
@@ -168,10 +215,10 @@ else
             rm -f "$installer"
         fi
     fi
-    while read -r apt pixi cmds mods <&3; do
+    while read -r apt pixi cmds mods url vars <&3; do
         name=$pixi
         [ "$pixi" != - ] || name=$apt
-        # --all only overrides for packages pixi can actually install.
+        # --all only overrides for packages pixi can install, never curl ones.
         if [ -z "$all" ] || [ "$pixi" = - ]; then
             if present "$cmds"; then
                 echo "present: $name"
@@ -182,7 +229,9 @@ else
                 continue
             fi
         fi
-        if [ "$pixi" = - ]; then
+        if [ "$pixi" = - ] && [ "$url" != - ]; then
+            installers="$installers${cmds%%,*} $url $vars$nl"
+        elif [ "$pixi" = - ]; then
             skipped="$skipped  $apt: apt only, not installed with pixi$nl"
         elif [ -n "$dry_run" ]; then
             echo "would run: pixi global install $pixi"
@@ -193,6 +242,14 @@ else
 $wanted
 LIST
 fi
+
+# Run last, so curl is already installed.
+while read -r name url vars <&3; do
+    [ -n "$name" ] || continue
+    run_installer "$url" "$vars" || failed="$failed  $name: installer failed, see above$nl"
+done 3<<LIST
+$installers
+LIST
 
 [ -z "$skipped" ] || printf '\nSkipped:\n%s' "$skipped"
 [ -z "$modules" ] || printf '\nAvailable as modules, so not installed. Add what you need to ~/.zshrc.local:\n%s' "$modules"

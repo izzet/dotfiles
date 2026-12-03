@@ -1,9 +1,13 @@
 # <apt name> [pixi:<name>] [apt:-] [cmd:<command>,...] [module:<name>,...] [tag:<tag>,...]
+#            [curl:<url>] [env:<KEY=value>,...]
 #
 # pixi:<name>  name on conda-forge, if different. pixi:- means never use pixi.
 # apt:-        not available from apt.
 # cmd:<...>    command that shows it is already present, if not the name.
 # module:<...> environment module names that provide it, if different.
+# curl:<url>   installer script, run only where apt (or pixi) is marked "-".
+# env:<...>    variables for that installer only. $HOME is expanded. Values
+#              cannot contain spaces or commas.
 # tag:<...>    install only with --tags. No tag (or tag:-) means always.
 
 # --- always ---
@@ -41,7 +45,7 @@ gdb
 pipx                                                            tag:python
 ipython3                 pixi:ipython       cmd:ipython3,ipython tag:python
 python3-dev              pixi:-                                 tag:python
-uv                       apt:-                                  tag:python
+uv                       apt:-  curl:https://astral.sh/uv/install.sh  env:UV_NO_MODIFY_PATH=1  tag:python
 
 # --- hpc ---
 # MPI is left to apt or the site's modules: a generic build can miss the
