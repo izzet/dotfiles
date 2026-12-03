@@ -27,6 +27,20 @@ for mode in --apt --pixi; do
 done
 if ./install.sh --dry-run --tags=nope >/dev/null 2>&1; then fail "unknown tag accepted"; fi
 
+echo "== apt dry run names only missing packages"
+mkdir -p "$t/dry/bin"
+cp install.sh "$t/dry/"
+printf 'here\ngone\n' >"$t/dry/packages.txt"
+cat >"$t/dry/bin/dpkg-query" <<'STUB'
+#!/bin/sh
+for last; do :; done
+[ "$last" = here ] && printf installed
+STUB
+chmod +x "$t/dry/bin/dpkg-query"
+PATH="$t/dry/bin:$PATH" DOTFILES_TAGS='' "$t/dry/install.sh" --apt --dry-run >"$t/dry/out" || fail "dry run"
+grep -qx 'already installed: 1' "$t/dry/out" || fail "installed count"
+grep -qx 'would install: gone' "$t/dry/out" || fail "missing list"
+
 echo "== curl installer runs once"
 mkdir -p "$t/bin" "$t/home" "$t/repo"
 cp install.sh "$t/repo/"

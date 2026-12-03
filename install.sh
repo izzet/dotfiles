@@ -197,7 +197,17 @@ $wanted
 LIST
     # Word splitting is intended: one argument per package.
     if [ -n "$dry_run" ]; then
-        echo "would run: apt-get install -y --no-upgrade$install"
+        have=0
+        missing=
+        for pkg in $install; do
+            if [ "$(dpkg-query -W -f='${db:Status-Status}' "$pkg" 2>/dev/null)" = installed ]; then
+                have=$((have + 1))
+            else
+                missing="$missing $pkg"
+            fi
+        done
+        echo "already installed: $have"
+        echo "would install:${missing:- nothing}"
     else
         as_root apt-get install -y --no-upgrade $install || failed="$failed  apt-get install failed, see above$nl"
     fi
