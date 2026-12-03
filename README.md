@@ -49,3 +49,9 @@ Per-machine settings: `~/.zshrc.env.local`, `~/.zshrc.local`, `~/.gitconfig.loca
     chezmoi diff
     chezmoi apply
     chezmoi update    # pull and apply on another machine
+
+## Tests
+
+    ./tests/test.sh
+
+Installs nothing. CI runs the same script on Debian trixie.

@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # Same release as the Chromebook's Linux environment.
+    container: debian:trixie
+    timeout-minutes: 10
+    steps:
+      - name: Install test tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git openssh-client shellcheck zsh
+          curl -fsSL https://get.chezmoi.io -o /tmp/chezmoi.sh
+          sh /tmp/chezmoi.sh -b /usr/local/bin -t v2.74.2
+      - uses: actions/checkout@v7
+      - name: Run checks
+        run: CHECK_APT_NAMES=1 ./tests/test.sh
