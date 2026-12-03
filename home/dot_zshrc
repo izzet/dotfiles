@@ -41,6 +41,9 @@ alias gl='git log --oneline --graph'
 alias ..='cd ..'
 alias ...='cd ../..'
 
+# Node versions, where fnm is installed
+(( $+commands[fnm] )) && eval "$(fnm env --use-on-cd --shell zsh)"
+
 # Plugins (skipped where not installed)
 for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
   for file in /usr/share/$plugin/$plugin.zsh \

@@ -54,11 +54,12 @@ selected() {
     return 1
 }
 
-# Print "apt-name pixi-name commands module-names url env", "-" for no url/env. for each selected package.
+# Print "apt-name pixi-name commands module-names url env args", "-" for none.
+# A script: path is returned as the url. for each selected package.
 packages() {
     sed 's/#.*//' "$list" | while read -r name rest; do
         [ -n "$name" ] || continue
-        apt=$name pixi=$name cmds='' mods='' tag='' url=- vars=-
+        apt=$name pixi=$name cmds='' mods='' tag='' url=- vars=- args=-
         for field in $rest; do
             case $field in
                 apt:*) apt=${field#apt:} ;;
@@ -67,6 +68,8 @@ packages() {
                 module:*) mods=${field#module:} ;;
                 tag:*) tag=${field#tag:} ;;
                 curl:*) url=${field#curl:} ;;
+                script:*) url=${field#script:} ;;
+                args:*) args=${field#args:} ;;
                 env:*)
                     [ "$vars" = - ] || { echo "packages.txt: use one env: field for $name" >&2; exit 1; }
                     vars=${field#env:}
@@ -81,7 +84,7 @@ packages() {
         if [ -z "$mods" ]; then
             if [ "$pixi" = - ]; then mods=$name; else mods=$pixi,${cmds%%,*}; fi
         fi
-        echo "$apt $pixi $cmds $mods $url $vars"
+        echo "$apt $pixi $cmds $mods $url $vars $args"
     done
 }
 
@@ -101,41 +104,64 @@ as_root() {
     if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
 }
 
+# Replace a literal $HOME. Nothing else in packages.txt is expanded.
+expand() {
+    printf '%s\n' "$1" | sed "s|[$]HOME|$HOME|g"
+}
+
 # True if one of the comma-separated commands, or the zsh plugin, exists.
 present() {
     for c in $(echo "$1" | tr ',' ' '); do
+        case $c in */*) c=$(expand "$c") ;; esac
         command -v "$c" >/dev/null 2>&1 && return 0
         [ -f "/usr/share/$c/$c.zsh" ] && return 0
     done
     return 1
 }
 
-# Download the installer at $1 and run it with the comma-separated KEY=value
-# pairs in $2. The list is never passed to eval.
+# Run the installer at $1, a URL or a script in this repo, with the
+# comma-separated KEY=value pairs in $2 and arguments in $3. No eval.
 run_installer() {
-    url=$1 vars=$2
-    set -f
-    old_ifs=$IFS
-    IFS=,
-    set --
-    for pair in $vars; do
-        [ "$pair" != - ] || continue
-        case $pair in
-            [A-Za-z_]*=*) ;;
-            *) echo "bad env entry: $pair" >&2; IFS=$old_ifs; set +f; return 1 ;;
-        esac
-        set -- "$@" "$(printf '%s\n' "$pair" | sed "s|[$]HOME|$HOME|g")"
-    done
-    IFS=$old_ifs
-    set +f
+    url=$1 vars=$2 args=$3
     if [ -n "$dry_run" ]; then
-        echo "would run installer: $url${1:+ with $*}"
+        note=
+        [ "$vars" = - ] || note=" with $(expand "$vars")"
+        [ "$args" = - ] || note="$note args $(expand "$args")"
+        echo "would run installer: $url$note"
         return 0
     fi
-    script=$(mktemp) || return 1
-    status=0
-    { curl -fsSL "$url" -o "$script" && env "$@" sh "$script"; } </dev/null || status=1
-    rm -f "$script"
+    status=0 downloaded=
+    case $url in
+        *://*)
+            script=$(mktemp) || return 1
+            downloaded=1
+            curl -fsSL "$url" -o "$script" </dev/null || status=1
+            ;;
+        *) script="$dir/$url" ;;
+    esac
+    if [ "$status" -eq 0 ]; then
+        # Some installers need bash, so follow the script's first line.
+        shell='sh'
+        case $(head -n 1 "$script") in '#!'*bash*) shell='bash' ;; esac
+        set -f
+        old_ifs=$IFS
+        IFS=,
+        set -- "$shell" "$script"
+        for arg in $args; do
+            [ "$arg" = - ] || set -- "$@" "$(expand "$arg")"
+        done
+        for pair in $vars; do
+            case $pair in
+                -) ;;
+                [A-Za-z_]*=*) set -- "$(expand "$pair")" "$@" ;;
+                *) echo "bad env entry: $pair" >&2; status=1 ;;
+            esac
+        done
+        IFS=$old_ifs
+        set +f
+        [ "$status" -ne 0 ] || env "$@" </dev/null || status=1
+    fi
+    [ -z "$downloaded" ] || rm -f "$script"
     return $status
 }
 
@@ -164,6 +190,8 @@ echo "Installing with $mode${tags:+ (tags: $tags)}"
 
 # So tools installed earlier are found even if the shell does not list these.
 PATH="$PATH:$HOME/.local/bin:$HOME/.cargo/bin:${PIXI_HOME:-$HOME/.pixi}/bin"
+# fnm's default Node goes first, so installers that need it find it.
+PATH="${FNM_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/fnm}/aliases/default/bin:$PATH"
 export PATH
 
 wanted=$(packages)
@@ -177,15 +205,16 @@ nl='
 if [ "$mode" = apt ]; then
     [ -n "$dry_run" ] || as_root apt-get update
     install=
-    while read -r apt pixi cmds mods url vars; do
+    while read -r apt pixi cmds mods url vars args; do
         if [ "$apt" = - ]; then
             name=${cmds%%,*}
+            name=${name##*/}
             if [ "$url" = - ]; then
                 skipped="$skipped  $name: not available from apt$nl"
             elif present "$cmds"; then
                 echo "present: $name"
             else
-                installers="$installers$name $url $vars$nl"
+                installers="$installers$name $url $vars $args$nl"
             fi
         elif [ -z "$dry_run" ] && ! apt-cache show "$apt" >/dev/null 2>&1; then
             failed="$failed  $apt: apt has no such package here$nl"
@@ -225,7 +254,7 @@ else
             rm -f "$installer"
         fi
     fi
-    while read -r apt pixi cmds mods url vars <&3; do
+    while read -r apt pixi cmds mods url vars args <&3; do
         name=$pixi
         [ "$pixi" != - ] || name=$apt
         # --all only overrides for packages pixi can install, never curl ones.
@@ -242,7 +271,8 @@ else
             fi
         fi
         if [ "$pixi" = - ] && [ "$url" != - ]; then
-            installers="$installers${cmds%%,*} $url $vars$nl"
+            name=${cmds%%,*}
+            installers="$installers${name##*/} $url $vars $args$nl"
         elif [ "$pixi" = - ]; then
             skipped="$skipped  $apt: apt only, not installed with pixi$nl"
         elif [ -n "$dry_run" ]; then
@@ -256,9 +286,9 @@ LIST
 fi
 
 # Run last, so curl is already installed.
-while read -r name url vars <&3; do
+while read -r name url vars args <&3; do
     [ -n "$name" ] || continue
-    run_installer "$url" "$vars" || failed="$failed  $name: installer failed, see above$nl"
+    run_installer "$url" "$vars" "$args" || failed="$failed  $name: installer failed, see above$nl"
 done 3<<LIST
 $installers
 LIST
