@@ -1,5 +1,5 @@
 # <apt name> [pixi:<name>] [apt:-] [unless:<command>,...] [module:<name>,...] [tag:<tag>,...]
-#            [curl:<url> | script:<path>] [env:<KEY=value>,...] [args:<arg>,...]
+#            [curl:<url> | script:<path>] [env:<KEY=value>,...] [args:<arg>,...] [tty:no]
 #
 # pixi:<name>  name on conda-forge, if different. pixi:- means never use pixi.
 # apt:-        not available from apt.
@@ -11,6 +11,8 @@
 # env:<...>    variables for that installer only. args:<...> its arguments.
 #              $HOME is expanded in both and in unless: paths. Values cannot
 #              contain spaces or commas.
+# tty:no       run the installer without a terminal, so it cannot prompt and
+#              takes its defaults.
 # tag:<...>    install only with --tags. No tag (or tag:-) means always.
 
 # --- always ---
@@ -74,9 +76,9 @@ fnm     apt:- pixi:-  curl:https://fnm.vercel.app/install  args:--skip-shell,--i
 node    apt:- pixi:-  script:installers/node-lts.sh  unless:$HOME/.local/share/fnm/aliases/default/bin/node  module:nodejs,node  tag:node,agents
 
 # --- coding agents ---
-# These update themselves. pi needs Node.js 22.19 or newer, provided above,
-# and asks whether to start pi, so answer n.
+# These update themselves. pi needs Node.js 22.19 or newer, provided above.
 claude  apt:- pixi:-  curl:https://claude.ai/install.sh             tag:agents
 codex   apt:- pixi:-  curl:https://chatgpt.com/codex/install.sh     env:CODEX_NON_INTERACTIVE=1  tag:agents
 agy     apt:- pixi:-  curl:https://antigravity.google/cli/install.sh tag:agents
-pi      apt:- pixi:-  curl:https://pi.dev/install.sh                tag:agents
+pi      apt:- pixi:-  curl:https://pi.dev/install.sh                tty:no  tag:agents
+herdr   apt:- pixi:-  curl:https://herdr.dev/install.sh             tag:agents
