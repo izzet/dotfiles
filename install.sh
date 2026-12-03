@@ -58,7 +58,7 @@ selected() {
 packages() {
     sed 's/#.*//' "$list" | while read -r name rest; do
         [ -n "$name" ] || continue
-        apt=$name pixi=$name cmds= mods= tag= url=- vars=-
+        apt=$name pixi=$name cmds='' mods='' tag='' url=- vars=-
         for field in $rest; do
             case $field in
                 apt:*) apt=${field#apt:} ;;
@@ -224,6 +224,8 @@ else
                 echo "present: $name"
                 continue
             fi
+            # One argument per module name.
+            # shellcheck disable=SC2046
             if module=$(find_module $(echo "$mods" | tr ',' ' ')); then
                 modules="$modules  module load $module   # $name$nl"
                 continue
