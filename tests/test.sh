@@ -54,6 +54,8 @@ printf '#!/bin/sh\nexit 0\n' >"$t/bin/apt-get"
 cat >"$t/bin/curl" <<'STUB'
 #!/bin/sh
 cat >"$4" <<'SCRIPT'
+#!/bin/bash
+[[ -n $BASH_VERSION ]] || exit 1
 echo "installer ran: A=$A"
 mkdir -p "$DEST" && printf '#!/bin/sh\n' >"$DEST/faketool" && chmod +x "$DEST/faketool"
 SCRIPT

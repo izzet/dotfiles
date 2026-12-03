@@ -134,7 +134,14 @@ run_installer() {
     fi
     script=$(mktemp) || return 1
     status=0
-    { curl -fsSL "$url" -o "$script" && env "$@" sh "$script"; } </dev/null || status=1
+    if curl -fsSL "$url" -o "$script" </dev/null; then
+        # Some installers need bash, so follow the script's first line.
+        shell=sh
+        case $(head -n 1 "$script") in '#!'*bash*) shell=bash ;; esac
+        env "$@" "$shell" "$script" </dev/null || status=1
+    else
+        status=1
+    fi
     rm -f "$script"
     return $status
 }
