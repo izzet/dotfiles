@@ -1,0 +1,48 @@
+# Environment
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:${PIXI_HOME:-$HOME/.pixi}/bin:$PATH"
+
+(( $+commands[nvim] )) && export EDITOR=nvim VISUAL=nvim
+
+# History
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=50000
+SAVEHIST=50000
+
+setopt SHARE_HISTORY
+setopt HIST_IGNORE_DUPS
+setopt HIST_IGNORE_SPACE
+setopt AUTO_CD
+setopt INTERACTIVE_COMMENTS
+
+# Completion
+autoload -Uz compinit
+compinit
+
+# Keybindings
+bindkey -e
+
+# Prompt
+autoload -Uz colors
+colors
+PROMPT='%F{cyan}%n@%m%f:%F{blue}%~%f %# '
+
+# Aliases
+alias ll='ls -lah --color=auto'
+alias la='ls -A --color=auto'
+alias ls='ls --color=auto'
+(( $+commands[nvim] )) && alias vim='nvim' vi='nvim'
+alias gs='git status'
+alias gd='git diff'
+alias gl='git log --oneline --graph'
+(( $+commands[fdfind] )) && alias fd='fdfind'
+alias ..='cd ..'
+alias ...='cd ../..'
+
+# Plugins (skipped where not installed)
+for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+  [[ -f /usr/share/$plugin/$plugin.zsh ]] && source /usr/share/$plugin/$plugin.zsh
+done
+unset plugin
+
+# Machine-specific settings (not tracked)
+[[ -f ~/.zshrc.local ]] && source ~/.zshrc.local

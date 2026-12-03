@@ -1,0 +1,11 @@
+[user]
+	name = Izzet Yildirim
+	email = izzetcyildirim@gmail.com
+[init]
+	defaultBranch = main
+[core]
+	editor = nvim
+[pull]
+	rebase = true
+[include]
+	path = ~/.gitconfig.local
