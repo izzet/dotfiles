@@ -73,6 +73,9 @@ iperf3                   pixi:iperf                             tag:perf
 fnm     apt:- pixi:-  curl:https://fnm.vercel.app/install  args:--skip-shell,--install-dir,$HOME/.local/bin  tag:node,agents
 node    apt:- pixi:-  script:installers/node-lts.sh  unless:$HOME/.local/share/fnm/aliases/default/bin/node  module:nodejs,node  tag:node,agents
 
+# --- agent tools ---
+herdr   apt:- pixi:-  curl:https://herdr.dev/install.sh             tag:agents
+
 # --- coding agents ---
 # These update themselves. pi needs Node.js 22.19 or newer, provided above,
 # and asks whether to start pi, so answer n.
