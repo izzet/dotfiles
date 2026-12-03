@@ -2,18 +2,35 @@
 
 Managed with [chezmoi](https://www.chezmoi.io). Files under `home/` map to `~`.
 
-## New machine with root (Debian, Ubuntu, WSL)
+## New machine
 
-Install chezmoi (not in Debian trixie's repositories; use the `.deb` from its
-GitHub releases or the one-line installer below), then:
+Install chezmoi. Without root, this also fetches the repo and applies it:
 
-    chezmoi init --apply git@github.com:<user>/dotfiles.git
-    xargs sudo apt-get install -y < "$(chezmoi source-path)/../packages.txt"
+    sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin" init <repo-url>
+    ~/.local/bin/chezmoi diff
+    ~/.local/bin/chezmoi apply
 
-## New machine without root (clusters)
+Then install the tools:
 
-    sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin" init --apply <repo-url>
-    "$(~/.local/bin/chezmoi source-path)/../bootstrap-tools.sh"
+    "$(~/.local/bin/chezmoi source-path)/../install.sh"
+
+`install.sh` uses apt if you have root on Debian, Ubuntu or WSL, and pixi
+otherwise. Both read `packages.txt`.
+
+    install.sh                      # untagged packages only
+    install.sh --tags=hpc,perf      # plus these groups (python, hpc, perf, all)
+    install.sh --dry-run            # preview
+
+Set `DOTFILES_TAGS` to avoid repeating the tags on a machine. With pixi,
+anything the system or an environment module already provides is not installed;
+`--all` overrides that. Modules are matched by name, so check the report.
+
+Running it again only installs what is missing; it does not upgrade. A package
+that apt or pixi lacks can name a `curl:` installer and `env:` variables for it
+(see the top of `packages.txt`). Update those tools with their own commands.
+
+If your home quota is small, put `export PIXI_HOME=/path` in
+`~/.zshrc.env.local`, and export it before running `install.sh`.
 
 If `chsh` is not allowed, add this to the end of `~/.bashrc`:
 
@@ -23,7 +40,7 @@ zsh must be on `PATH` at that point (for pixi, `~/.pixi/bin`).
 
 ## Not tracked
 
-Per-machine settings: `~/.zshrc.local`, `~/.gitconfig.local`,
+Per-machine settings: `~/.zshrc.env.local`, `~/.zshrc.local`, `~/.gitconfig.local`,
 `~/.ssh/config.local`. Never add private keys or tokens.
 
 ## Daily use
