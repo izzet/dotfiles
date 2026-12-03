@@ -136,8 +136,8 @@ run_installer() {
     status=0
     if curl -fsSL "$url" -o "$script" </dev/null; then
         # Some installers need bash, so follow the script's first line.
-        shell=sh
-        case $(head -n 1 "$script") in '#!'*bash*) shell=bash ;; esac
+        shell='sh'
+        case $(head -n 1 "$script") in '#!'*bash*) shell='bash' ;; esac
         env "$@" "$shell" "$script" </dev/null || status=1
     else
         status=1
