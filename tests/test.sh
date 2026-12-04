@@ -121,6 +121,8 @@ if have chezmoi && have zsh; then
     fi
     ssh -T -G -F "$t/dot/.ssh/config" example.invalid >/dev/null || fail "ssh config"
     git config --file "$t/dot/.gitconfig" --list >/dev/null || fail "git config"
+    env -i HOME="$t/dot" PATH="$PATH" TERM=dumb zsh -ic "bindkey '^[[1;5D'; bindkey '^[[1;5C'" >"$t/keys" 2>/dev/null
+    grep -q ' backward-word$' "$t/keys" && grep -q ' forward-word$' "$t/keys" || fail "Ctrl-arrow bindings"
 fi
 
 echo "== tmux config loads"
