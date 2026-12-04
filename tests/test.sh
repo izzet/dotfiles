@@ -86,6 +86,19 @@ if have chezmoi && have zsh; then
     git config --file "$t/dot/.gitconfig" --list >/dev/null || fail "git config"
 fi
 
+echo "== tmux config loads"
+if command -v tmux >/dev/null 2>&1; then
+    # A private server, so running sessions are untouched.
+    mkdir "$t/tmux"
+    env -u TMUX HOME="$t/tmux" TMUX_TMPDIR="$t/tmux" tmux -L test -f /dev/null \
+        new-session -d \; source-file "$repo/home/dot_tmux.conf" \; kill-server \
+        >"$t/tmux.out" 2>&1 || { cat "$t/tmux.out" >&2; fail "tmux config"; }
+    # tmux exits 0 on a bad option, so any output counts as a failure.
+    [ ! -s "$t/tmux.out" ] || { cat "$t/tmux.out" >&2; fail "tmux config"; }
+else
+    echo "skip: no tmux"
+fi
+
 # Needs current apt lists, so only on request.
 if [ "${CHECK_APT_NAMES:-}" = 1 ]; then
     echo "== apt package names exist"
