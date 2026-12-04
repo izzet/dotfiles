@@ -25,14 +25,12 @@ compinit
 bindkey -e
 bindkey '^[[1;5D' backward-word  # Ctrl-Left
 bindkey '^[[1;5C' forward-word   # Ctrl-Right
+bindkey '^H' backward-kill-word  # Ctrl-Backspace (plain Backspace sends ^?)
 
 # Prompt
 autoload -Uz colors
 colors
 PROMPT='%F{cyan}%n@%m%f:%F{blue}%~%f %# '
-
-# Ctrl-Backspace sends ^H here; plain Backspace sends ^? and is unaffected
-bindkey '^H' backward-kill-word
 
 # Aliases
 alias ll='ls -lah --color=auto'
