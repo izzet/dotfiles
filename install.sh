@@ -120,6 +120,44 @@ present() {
     return 1
 }
 
+PIXI_HOME="${PIXI_HOME:-$HOME/.pixi}"
+export PIXI_HOME
+pixi_bin="$PIXI_HOME/bin/pixi"
+
+# Install pixi itself if needed.
+ensure_pixi() {
+    [ ! -x "$pixi_bin" ] || return 0
+    if [ -n "$dry_run" ]; then
+        [ -n "${pixi_announced:-}" ] || echo "would install pixi into $PIXI_HOME"
+        pixi_announced=1
+        return 0
+    fi
+    installer=$(mktemp)
+    curl -fsSL https://pixi.sh/install.sh -o "$installer" &&
+        PIXI_NO_PATH_UPDATE=1 sh "$installer"
+    status=$?
+    rm -f "$installer"
+    return $status
+}
+
+# True if pixi has exactly the version pinned in $1 (name=version).
+pinned_present() {
+    for meta in "$PIXI_HOME/envs/${1%%=*}/conda-meta/${1%%=*}-${1#*=}-"*.json; do
+        [ -f "$meta" ] && return 0
+    done
+    return 1
+}
+
+# Install pixi package $1, recording a failure.
+pixi_install() {
+    if [ -n "$dry_run" ]; then
+        ensure_pixi
+        echo "would run: pixi global install $1"
+    elif ! { ensure_pixi && "$pixi_bin" global install "$1"; }; then
+        failed="$failed  $1: see the error above$nl"
+    fi
+}
+
 # Run the installer at $1, a URL or a script in this repo, with the
 # comma-separated KEY=value pairs in $2 and arguments in $3. $4 is "no" to run without a terminal. No eval.
 run_installer() {
@@ -204,6 +242,7 @@ export PATH
 
 wanted=$(packages)
 installers=
+pinned=
 skipped=
 modules=
 failed=
@@ -217,7 +256,9 @@ if [ "$mode" = apt ]; then
         if [ "$apt" = - ]; then
             name=${cmds%%,*}
             name=${name##*/}
-            if [ "$url" = - ]; then
+            if [ "$url" = - ] && [ "$pixi" != - ]; then
+                pinned="$pinned$pixi$nl"
+            elif [ "$url" = - ]; then
                 skipped="$skipped  $name: not available from apt$nl"
             elif present "$cmds"; then
                 echo "present: $name"
@@ -248,23 +289,25 @@ LIST
     else
         as_root apt-get install -y --no-upgrade $install || failed="$failed  apt-get install failed, see above$nl"
     fi
-else
-    PIXI_HOME="${PIXI_HOME:-$HOME/.pixi}"
-    export PIXI_HOME
-    pixi_bin="$PIXI_HOME/bin/pixi"
-    if [ ! -x "$pixi_bin" ]; then
-        if [ -n "$dry_run" ]; then
-            echo "would install pixi into $PIXI_HOME"
+    # After apt, so curl is there to fetch pixi.
+    for pkg in $pinned; do
+        if pinned_present "$pkg"; then
+            echo "present: $pkg"
         else
-            installer=$(mktemp)
-            curl -fsSL https://pixi.sh/install.sh -o "$installer"
-            PIXI_NO_PATH_UPDATE=1 sh "$installer"
-            rm -f "$installer"
+            pixi_install "$pkg"
         fi
-    fi
+    done
+else
+    ensure_pixi
     while read -r apt pixi cmds mods url vars args tty <&3; do
         name=$pixi
         [ "$pixi" != - ] || name=$apt
+        case $pixi in
+            *=*)
+                if pinned_present "$pixi"; then echo "present: $pixi"; else pixi_install "$pixi"; fi
+                continue
+                ;;
+        esac
         # --all only overrides for packages pixi can install, never curl ones.
         if [ -z "$all" ] || [ "$pixi" = - ]; then
             if present "$cmds"; then
@@ -283,10 +326,8 @@ else
             installers="$installers${name##*/} $url $vars $args $tty$nl"
         elif [ "$pixi" = - ]; then
             skipped="$skipped  $apt: apt only, not installed with pixi$nl"
-        elif [ -n "$dry_run" ]; then
-            echo "would run: pixi global install $pixi"
-        elif ! "$pixi_bin" global install "$pixi"; then
-            failed="$failed  $pixi: see pixi's error above$nl"
+        else
+            pixi_install "$pixi"
         fi
     done 3<<LIST
 $wanted

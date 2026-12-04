@@ -42,6 +42,25 @@ PATH="$t/dry/bin:$PATH" DOTFILES_TAGS='' "$t/dry/install.sh" --apt --dry-run >"$
 grep -qx 'already installed: 1' "$t/dry/out" || fail "installed count"
 grep -qx 'would install: gone' "$t/dry/out" || fail "missing list"
 
+echo "== pinned packages come from pixi, once"
+mkdir -p "$t/pin/bin" "$t/pin/px/bin"
+cp install.sh "$t/pin/"
+echo 'tool apt:- pixi:tool=1.2.3' >"$t/pin/packages.txt"
+printf '#!/bin/sh\nexit 0\n' >"$t/pin/bin/apt-get"
+printf '#!/bin/sh\n[ "$1" != -n ] || shift\nexec "$@"\n' >"$t/pin/bin/sudo"
+cat >"$t/pin/px/bin/pixi" <<'STUB'
+#!/bin/sh
+echo "fake pixi $*"
+mkdir -p "$PIXI_HOME/envs/tool/conda-meta"
+touch "$PIXI_HOME/envs/tool/conda-meta/tool-1.2.3-h0.json"
+STUB
+chmod +x "$t"/pin/bin/* "$t/pin/px/bin/pixi"
+for run in first second; do
+    env -i HOME="$t/pin" PIXI_HOME="$t/pin/px" PATH="$t/pin/bin:/usr/bin:/bin" "$t/pin/install.sh" --apt >"$t/pin/$run" || fail "pinned $run run"
+done
+grep -qx 'fake pixi global install tool=1.2.3' "$t/pin/first" || fail "pinned package not installed"
+grep -qx 'present: tool=1.2.3' "$t/pin/second" || fail "pinned package reinstalled"
+
 echo "== curl installer runs once"
 mkdir -p "$t/bin" "$t/home" "$t/repo"
 cp install.sh "$t/repo/"

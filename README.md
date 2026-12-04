@@ -34,6 +34,9 @@ that apt or pixi lacks can name a `curl:` installer and `env:` variables for it
 Agent installers may edit shell files, so run `chezmoi status` after installing
 them. Sign in to each agent separately; credentials are not tracked.
 
+Neovim comes from pixi on every machine, pinned in `packages.txt`, so all of
+them run the same version. To upgrade, change the pin and rerun `install.sh`.
+
 If your home quota is small, put `export PIXI_HOME=/path` in
 `~/.zshrc.env.local`, and export it before running `install.sh`.
 
