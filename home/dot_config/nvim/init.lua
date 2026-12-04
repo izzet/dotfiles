@@ -38,6 +38,10 @@ for _, key in ipairs({ "h", "j", "k", "l" }) do
   map("n", "<C-" .. key .. ">", "<C-w>" .. key)
 end
 
+-- Ctrl-Backspace deletes a word; many terminals send it as Ctrl-H.
+map({ "i", "c" }, "<C-H>", "<C-w>")
+map({ "i", "c" }, "<C-BS>", "<C-w>")
+
 local group = vim.api.nvim_create_augroup("dotfiles", { clear = true })
 vim.api.nvim_create_autocmd("FileType", {
   group = group,
