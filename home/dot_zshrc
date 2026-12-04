@@ -23,6 +23,8 @@ compinit
 
 # Keybindings
 bindkey -e
+bindkey '^[[1;5D' backward-word  # Ctrl-Left
+bindkey '^[[1;5C' forward-word   # Ctrl-Right
 
 # Prompt
 autoload -Uz colors

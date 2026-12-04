@@ -82,6 +82,8 @@ if have chezmoi && have zsh; then
     env -i HOME="$t/dot" PATH="$PATH" chezmoi apply --source "$repo"
     env -i HOME="$t/dot" PATH="$PATH" TERM=dumb zsh -ic true 2>"$t/err" || fail "zsh did not start"
     [ ! -s "$t/err" ] || { cat "$t/err" >&2; fail "zsh printed errors"; }
+    env -i HOME="$t/dot" PATH="$PATH" TERM=dumb zsh -ic "bindkey '^[[1;5D'; bindkey '^[[1;5C'" >"$t/keys" 2>/dev/null
+    grep -q ' backward-word$' "$t/keys" && grep -q ' forward-word$' "$t/keys" || fail "Ctrl-arrow bindings"
     ssh -T -G -F "$t/dot/.ssh/config" example.invalid >/dev/null || fail "ssh config"
     git config --file "$t/dot/.gitconfig" --list >/dev/null || fail "git config"
 fi
