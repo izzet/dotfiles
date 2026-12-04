@@ -1,4 +1,4 @@
--- No plugins, so it works offline. Must run on Neovim 0.10 and newer.
+-- No plugins, so it works offline.
 -- A project's .editorconfig overrides the indentation below.
 
 vim.g.mapleader = " "
@@ -60,29 +60,18 @@ vim.api.nvim_create_autocmd("TextYankPost", {
   end,
 })
 
--- Over SSH, or with no clipboard tool, copy through the terminal (OSC 52).
--- Pasting returns the last yank, since many terminals refuse clipboard reads;
--- use the terminal's own paste for text from outside.
-local function has_clipboard_tool()
-  for _, tool in ipairs({ "wl-copy", "xclip", "xsel", "pbcopy", "clip.exe" }) do
-    if vim.fn.executable(tool) == 1 then
-      return true
-    end
-  end
-  return false
+-- Always copy through the terminal (OSC 52): the same path locally, over SSH
+-- and inside tmux. Pasting returns the last yank, since many terminals refuse
+-- clipboard reads; use the terminal's own paste for text from outside.
+local osc52 = require("vim.ui.clipboard.osc52")
+local function paste()
+  return { vim.fn.split(vim.fn.getreg('"'), "\n"), vim.fn.getregtype('"') }
 end
-
-if vim.env.SSH_TTY or not has_clipboard_tool() then
-  local osc52 = require("vim.ui.clipboard.osc52")
-  local function paste()
-    return { vim.fn.split(vim.fn.getreg('"'), "\n"), vim.fn.getregtype('"') }
-  end
-  vim.g.clipboard = {
-    name = "OSC 52",
-    copy = { ["+"] = osc52.copy("+"), ["*"] = osc52.copy("*") },
-    paste = { ["+"] = paste, ["*"] = paste },
-  }
-end
+vim.g.clipboard = {
+  name = "OSC 52",
+  copy = { ["+"] = osc52.copy("+"), ["*"] = osc52.copy("*") },
+  paste = { ["+"] = paste, ["*"] = paste },
+}
 
 -- Machine-specific settings (not tracked)
 local machine = vim.fn.stdpath("config") .. "/local.lua"
