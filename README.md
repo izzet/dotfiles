@@ -46,7 +46,7 @@ zsh must be on `PATH` at that point (for pixi, `~/.pixi/bin`).
 ## Not tracked
 
 Per-machine settings: `~/.zshrc.env.local`, `~/.zshrc.local`, `~/.gitconfig.local`,
-`~/.ssh/config.local`. Never add private keys or tokens.
+`~/.ssh/config.local`, `~/.tmux.conf.local`. Never add private keys or tokens.
 
 ## Daily use
 
