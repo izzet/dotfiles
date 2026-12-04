@@ -29,6 +29,9 @@ autoload -Uz colors
 colors
 PROMPT='%F{cyan}%n@%m%f:%F{blue}%~%f %# '
 
+# Ctrl-Backspace sends ^H here; plain Backspace sends ^? and is unaffected
+bindkey '^H' backward-kill-word
+
 # Aliases
 alias ll='ls -lah --color=auto'
 alias la='ls -A --color=auto'
