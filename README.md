@@ -18,7 +18,7 @@ Then install the tools:
 otherwise. Both read `packages.txt`.
 
     install.sh                      # untagged packages only
-    install.sh --tags=hpc,perf      # plus these groups (python, hpc, perf, node, agents, all)
+    install.sh --tags=hpc,perf      # plus these groups (python, hpc, perf, node, agents, dev, all)
     install.sh --dry-run            # preview
 
 Set `DOTFILES_TAGS` to avoid repeating the tags on a machine. With pixi,
