@@ -55,6 +55,11 @@ Per-machine settings: `~/.zshrc.env.local`, `~/.zshrc.local`, `~/.gitconfig.loca
     chezmoi apply
     chezmoi update    # pull and apply on another machine
 
+## Neovim
+
+One file, no plugins. Space is the leader key. Machine-specific settings go in
+`~/.config/nvim/local.lua` (not tracked).
+
 ## Tests
 
     ./tests/test.sh

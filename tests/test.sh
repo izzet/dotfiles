@@ -76,6 +76,18 @@ grep -qx "args: --x $t/home/y" "$t/first" || fail "installer arguments"
 grep -qx 'local script ran' "$t/first" || fail "local script did not run"
 grep -qx 'present: bin' "$t/second" || fail "path in unless: not honored"
 
+echo "== nvim config loads"
+if command -v nvim >/dev/null 2>&1; then
+    mkdir -p "$t/vim/config"
+    cp -r "$repo/home/dot_config/nvim" "$t/vim/config/"
+    env HOME="$t/vim" XDG_CONFIG_HOME="$t/vim/config" XDG_DATA_HOME="$t/vim/data" \
+        XDG_STATE_HOME="$t/vim/state" nvim --headless +qa >"$t/vim.out" 2>&1 ||
+        fail "nvim exited with an error"
+    [ ! -s "$t/vim.out" ] || { cat "$t/vim.out" >&2; fail "nvim config"; }
+else
+    echo "skip: no nvim"
+fi
+
 echo "== chezmoi apply into an empty home"
 if have chezmoi && have zsh; then
     mkdir "$t/dot"
