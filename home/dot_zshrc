@@ -41,6 +41,28 @@ alias gl='git log --oneline --graph'
 alias ..='cd ..'
 alias ...='cd ../..'
 
+# fzf: Ctrl-R searches history, Ctrl-T inserts a file, Alt-C changes folder
+# (skipped in shells without a terminal, where fzf prints errors)
+if [[ -t 0 ]] && (( $+commands[fzf] )); then
+  if fzf --zsh >/dev/null 2>&1; then
+    source <(fzf --zsh)
+  else  # fzf older than 0.48
+    for file in /usr/share/doc/fzf/examples/{completion,key-bindings}.zsh; do
+      [[ -f $file ]] && source $file
+    done
+    unset file
+  fi
+  # Use fd where available: it is fast and respects .gitignore
+  for finder in fdfind fd; do
+    (( $+commands[$finder] )) || continue
+    export FZF_DEFAULT_COMMAND="$finder --type f --hidden --exclude .git"
+    export FZF_CTRL_T_COMMAND=$FZF_DEFAULT_COMMAND
+    export FZF_ALT_C_COMMAND="$finder --type d --hidden --exclude .git"
+    break
+  done
+  unset finder
+fi
+
 # Node versions, where fnm is installed
 (( $+commands[fnm] )) && eval "$(fnm env --use-on-cd --shell zsh)"
 
