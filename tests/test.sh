@@ -80,10 +80,10 @@ echo "== chezmoi apply into an empty home"
 if have chezmoi && have zsh; then
     mkdir "$t/dot"
     env -i HOME="$t/dot" PATH="$PATH" chezmoi apply --source "$repo"
-    env -i HOME="$t/dot" PATH="$PATH" TERM=dumb zsh -ic true 2>"$t/err" || fail "zsh did not start"
-    [ ! -s "$t/err" ] || { cat "$t/err" >&2; fail "zsh printed errors"; }
     env -i HOME="$t/dot" PATH="$PATH" TERM=dumb zsh -ic "bindkey '^H'" 2>/dev/null |
         grep -q ' backward-kill-word$' || fail "Ctrl-Backspace binding"
+    env -i HOME="$t/dot" PATH="$PATH" TERM=dumb zsh -ic true 2>"$t/err" || fail "zsh did not start"
+    [ ! -s "$t/err" ] || { cat "$t/err" >&2; fail "zsh printed errors"; }
     ssh -T -G -F "$t/dot/.ssh/config" example.invalid >/dev/null || fail "ssh config"
     git config --file "$t/dot/.gitconfig" --list >/dev/null || fail "git config"
 fi
