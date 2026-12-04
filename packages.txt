@@ -2,7 +2,9 @@
 #            [curl:<url> | script:<path>] [env:<KEY=value>,...] [args:<arg>,...] [tty:no]
 #
 # pixi:<name>  name on conda-forge, if different. pixi:- means never use pixi.
-# apt:-        not available from apt.
+#              name=version pins it: exactly that version is installed from
+#              pixi, whatever the system or modules already provide.
+# apt:-        do not use apt; use curl:/script: if given, else pixi.
 # unless:<...> skip if one of these commands exists (default: the name).
 #              apt mode leaves that to apt, except for curl installers.
 # module:<...> environment module names that provide it, if different.
@@ -26,7 +28,7 @@ zsh
 zsh-autosuggestions
 zsh-syntax-highlighting
 tmux
-neovim                   pixi:nvim          unless:nvim
+neovim                   apt:-  pixi:nvim=0.12.7
 ripgrep                  unless:rg
 fd-find                  unless:fd,fdfind
 fzf
