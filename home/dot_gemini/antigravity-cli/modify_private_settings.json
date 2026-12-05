@@ -1,27 +1,38 @@
-#!/usr/bin/env python3
-"""Chezmoi modify script for ~/.gemini/antigravity-cli/settings.json."""
+#!/bin/sh
+# Chezmoi modify script for ~/.gemini/antigravity-cli/settings.json.
+set -eu
 
-import json
-import sys
-
-STATUS_LINE = {
+if command -v python3 >/dev/null 2>&1; then
+  exec python3 -c '
+import json, sys
+raw = sys.stdin.read().strip()
+data = json.loads(raw) if raw else {}
+if not isinstance(data, dict):
+    data = {}
+data["statusLine"] = {
     "type": "command",
     "command": "~/.local/bin/agent-statusline",
     "enabled": True,
     "padding": 0,
     "stack_with_default": False,
 }
+sys.stdout.write(json.dumps(data, indent=2) + "\n")
+'
+fi
 
-
-def main() -> int:
-    raw = sys.stdin.read().strip()
-    data = json.loads(raw) if raw else {}
-    if not isinstance(data, dict):
-        data = {}
-    data["statusLine"] = STATUS_LINE
-    sys.stdout.write(json.dumps(data, indent=2) + "\n")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+existing=$(cat)
+if [ -z "${existing}" ]; then
+  cat <<'EOF'
+{
+  "statusLine": {
+    "type": "command",
+    "command": "~/.local/bin/agent-statusline",
+    "enabled": true,
+    "padding": 0,
+    "stack_with_default": false
+  }
+}
+EOF
+else
+  printf '%s\n' "${existing}"
+fi

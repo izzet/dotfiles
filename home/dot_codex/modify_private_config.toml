@@ -1,12 +1,10 @@
-#!/usr/bin/env python3
-"""Chezmoi modify script for ~/.codex/config.toml.
+#!/bin/sh
+# Chezmoi modify script for ~/.codex/config.toml.
+set -eu
 
-Preserves all existing TOML sections and keys while ensuring [tui] has
-status_line and status_line_use_colors configured.
-"""
-
-import re
-import sys
+if command -v python3 >/dev/null 2>&1; then
+  exec python3 -c '
+import re, sys
 
 STATUS_ITEMS = [
     "model-with-reasoning",
@@ -19,7 +17,7 @@ STATUS_ITEMS = [
 
 STATUS_LINE_BLOCK = (
     "status_line = [\n"
-    + "".join(f'  "{item}",\n' for item in STATUS_ITEMS)
+    + "".join(f"  \"{item}\",\n" for item in STATUS_ITEMS)
     + "]\n"
     "status_line_use_colors = true\n"
 )
@@ -75,11 +73,24 @@ def update_toml(text: str) -> str:
     return "".join(out)
 
 
-def main() -> int:
-    raw = sys.stdin.read()
-    sys.stdout.write(update_toml(raw))
-    return 0
+sys.stdout.write(update_toml(sys.stdin.read()))
+'
+fi
 
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+existing=$(cat)
+if [ -z "${existing}" ]; then
+  cat <<'EOF'
+[tui]
+status_line = [
+  "model-with-reasoning",
+  "current-dir",
+  "git-branch",
+  "context-used",
+  "five-hour-limit",
+  "weekly-limit",
+]
+status_line_use_colors = true
+EOF
+else
+  printf '%s\n' "${existing}"
+fi
