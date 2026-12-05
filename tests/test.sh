@@ -19,8 +19,18 @@ have() {
 echo "== syntax"
 sh -n install.sh
 sh -n tests/test.sh
-bash -n installers/node.sh
-if have shellcheck; then shellcheck --severity=warning install.sh tests/test.sh installers/*.sh; fi
+bash -n installers/node.sh \
+    home/dot_local/bin/executable_agent-statusline \
+    home/dot_claude/modify_settings.json \
+    home/dot_codex/modify_private_config.toml \
+    home/dot_gemini/antigravity-cli/modify_private_settings.json
+if have shellcheck; then
+    shellcheck --severity=warning install.sh tests/test.sh installers/*.sh \
+        home/dot_local/bin/executable_agent-statusline \
+        home/dot_claude/modify_settings.json \
+        home/dot_codex/modify_private_config.toml \
+        home/dot_gemini/antigravity-cli/modify_private_settings.json
+fi
 
 echo "== packages.txt parses"
 for mode in --apt --pixi; do
@@ -166,6 +176,54 @@ if have tmux; then
         >"$t/tmux.out" 2>&1 || { cat "$t/tmux.out" >&2; fail "tmux config"; }
     # tmux exits 0 on a bad option, so any output counts as a failure.
     [ ! -s "$t/tmux.out" ] || { cat "$t/tmux.out" >&2; fail "tmux config"; }
+fi
+
+echo "== agent statusline and modify scripts"
+claude_out=$(NO_COLOR=1 HOME=/home/testuser "$repo/home/dot_local/bin/executable_agent-statusline" <<'EOF'
+{"model":{"display_name":"Sonnet 4.6"},"workspace":{"current_dir":"/home/testuser/projects/app"},"context_window":{"used_percentage":24.6},"rate_limits":{"five_hour":{"used_percentage":12},"seven_day":{"used_percentage":34}},"cost":{"total_cost_usd":0.145,"total_lines_added":10,"total_lines_removed":2}}
+EOF
+)
+[ "$claude_out" = "Sonnet 4.6 · ~/p/app · +10/-2 · ctx 25% · 5h 12% · 7d 34% · \$0.14" ] || fail "claude statusline: $claude_out"
+
+agy_out=$(NO_COLOR=1 HOME=/home/testuser "$repo/home/dot_local/bin/executable_agent-statusline" <<'EOF'
+{"model":{"display_name":"Gemini 4 Hydrogen","effort":"medium"},"cycle_mode":"auto","workspace":{"current_dir":"/home/testuser/projects/app"},"vcs":{"branch":"main","dirty":true},"context_window":{"used_percentage":14.2},"quota":{"gemini-5h":{"remaining_fraction":0.94},"gemini-weekly":{"remaining_fraction":0.90}},"sandbox":{"enabled":true},"subagents":[{"id":"a1"},{"id":"a2"}],"task_count":1,"cost":{"total_usd":0.4213}}
+EOF
+)
+[ "$agy_out" = "Gemini 4 Hydrogen (medium) · auto · ~/p/app · main* · ctx 14% · 5h 6% · 7d 10% · sandbox · 2 sub · 1 tasks · \$0.42" ] || fail "agy statusline: $agy_out"
+
+if have chezmoi; then
+    mkdir -p "$t/dot2/.claude" "$t/dot2/.codex" "$t/dot2/.gemini/antigravity-cli"
+    cat >"$t/dot2/.claude/settings.json" <<'EOF'
+{
+  "theme": "dark"
+}
+EOF
+    cat >"$t/dot2/.gemini/antigravity-cli/settings.json" <<'EOF'
+{
+  "trustedWorkspaces": [
+    "/work"
+  ]
+}
+EOF
+    cat >"$t/dot2/.codex/config.toml" <<'EOF'
+model = "gpt-x"
+
+[tui]
+screen_reader_detection_done = true
+
+[projects."/work"]
+trust_level = "trusted"
+EOF
+    env -i HOME="$t/dot2" PATH="$PATH" chezmoi apply --source "$repo"
+    grep -q '"theme": "dark"' "$t/dot2/.claude/settings.json" || fail "claude theme lost"
+    grep -q '"statusLine"' "$t/dot2/.claude/settings.json" || fail "claude statusLine missing"
+    grep -q '"/work"' "$t/dot2/.gemini/antigravity-cli/settings.json" || fail "agy trustedWorkspaces lost"
+    grep -q '"statusLine"' "$t/dot2/.gemini/antigravity-cli/settings.json" || fail "agy statusLine missing"
+    grep -q 'model = "gpt-x"' "$t/dot2/.codex/config.toml" || fail "codex model lost"
+    grep -q '\[projects."/work"\]' "$t/dot2/.codex/config.toml" || fail "codex projects lost"
+    grep -q '"permissions"' "$t/dot2/.codex/config.toml" || fail "codex permissions missing"
+    diff_out=$(env -i HOME="$t/dot2" PATH="$PATH" chezmoi diff --source "$repo")
+    [ -z "$diff_out" ] || { printf '%s\n' "$diff_out" >&2; fail "chezmoi modify not idempotent"; }
 fi
 
 # Needs current apt lists, so only on request.
