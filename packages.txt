@@ -32,6 +32,9 @@ neovim                   apt:-  pixi:nvim=0.12.7
 ripgrep                  unless:rg
 fd-find                  unless:fd,fdfind
 fzf
+zoxide
+bat                      unless:bat,batcat
+direnv
 jq
 htop
 tree

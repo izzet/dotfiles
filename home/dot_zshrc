@@ -41,6 +41,7 @@ alias gs='git status'
 alias gd='git diff'
 alias gl='git log --oneline --graph'
 (( $+commands[fdfind] )) && alias fd='fdfind'
+(( $+commands[batcat] )) && alias bat='batcat'
 alias ..='cd ..'
 alias ...='cd ../..'
 
@@ -68,6 +69,10 @@ fi
 
 # Node versions, where fnm is installed
 (( $+commands[fnm] )) && eval "$(fnm env --use-on-cd --shell zsh)"
+
+# Directory jumping and per-project environments, where installed
+(( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
+(( $+commands[direnv] )) && eval "$(direnv hook zsh)"
 
 # Plugins (skipped where not installed)
 for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
