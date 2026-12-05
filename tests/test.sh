@@ -19,7 +19,7 @@ have() {
 echo "== syntax"
 sh -n install.sh
 sh -n tests/test.sh
-bash -n installers/node-lts.sh
+bash -n installers/node.sh
 if have shellcheck; then shellcheck --severity=warning install.sh tests/test.sh installers/*.sh; fi
 
 echo "== packages.txt parses"
@@ -60,6 +60,23 @@ for run in first second; do
 done
 grep -qx 'fake pixi global install tool=1.2.3' "$t/pin/first" || fail "pinned package not installed"
 grep -qx 'present: tool=1.2.3' "$t/pin/second" || fail "pinned package reinstalled"
+
+echo "== node script installs the pinned version once"
+mkdir -p "$t/node/bin"
+cat >"$t/node/bin/fnm" <<'STUB'
+#!/bin/sh
+case $1 in
+    env) ;;
+    install) echo "fake install $2" ;;
+    default) if [ $# -gt 1 ]; then echo "v$2" >"$STATE"; else cat "$STATE" 2>/dev/null; fi ;;
+esac
+STUB
+chmod +x "$t/node/bin/fnm"
+for run in first second; do
+    STATE="$t/node/default" NODE_VERSION=1.2.3 PATH="$t/node/bin:$PATH" bash installers/node.sh >"$t/node/$run" || fail "node script $run run"
+done
+grep -qx 'fake install 1.2.3' "$t/node/first" || fail "node not installed"
+grep -qx 'present: node 1.2.3' "$t/node/second" || fail "node reinstalled"
 
 echo "== curl installer runs once"
 mkdir -p "$t/bin" "$t/home" "$t/repo"
