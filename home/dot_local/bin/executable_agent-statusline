@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Unified statusline renderer for Claude Code and Antigravity CLI (agy).
+
+Reads the session JSON payload from stdin and prints a single-line status bar
+with the same base fields as Codex CLI (model, directory, git branch, context %)
+plus tool-specific extensions where available.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+
+
+def _color(code: str, text: str, use_color: bool) -> str:
+    if not use_color or not text:
+        return text
+    return f"\033[{code}m{text}\033[0m"
+
+
+def _shorten_path(path: str) -> str:
+    """Format path in Fish-shell style (e.g. ~/p/dotfiles, ~/.c/nvim)."""
+    if not path:
+        return ""
+    home = os.path.expanduser("~")
+    if path == home:
+        return "~"
+    prefix = ""
+    rest = path
+    if path.startswith(home + os.sep):
+        prefix = "~"
+        rest = path[len(home) + 1 :]
+    elif path.startswith(os.sep):
+        prefix = ""
+        rest = path.lstrip(os.sep)
+
+    parts = [p for p in rest.split(os.sep) if p]
+    if not parts:
+        return prefix or os.sep
+
+    shortened = [
+        (p[:2] if p.startswith(".") and len(p) > 1 else p[:1])
+        for p in parts[:-1]
+    ] + [parts[-1]]
+
+    if prefix == "~":
+        return "~/" + "/".join(shortened)
+    return ("/" if path.startswith(os.sep) else "") + "/".join(shortened)
+
+
+def _git_info(cwd: str) -> tuple[str, bool]:
+    if not cwd or not os.path.isdir(cwd):
+        return "", False
+    try:
+        branch = subprocess.check_output(
+            ["git", "-C", cwd, "symbolic-ref", "--short", "HEAD"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=0.5,
+        ).strip()
+    except Exception:
+        try:
+            branch = subprocess.check_output(
+                ["git", "-C", cwd, "rev-parse", "--short", "HEAD"],
+                stderr=subprocess.DEVNULL,
+                text=True,
+                timeout=0.5,
+            ).strip()
+        except Exception:
+            return "", False
+
+    dirty = False
+    try:
+        status = subprocess.check_output(
+            ["git", "-C", cwd, "status", "--porcelain", "-uno"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=0.5,
+        )
+        dirty = bool(status.strip())
+    except Exception:
+        pass
+    return branch, dirty
+
+
+def _extract_model(data: dict) -> str:
+    model_raw = data.get("model")
+    if isinstance(model_raw, dict):
+        name = model_raw.get("display_name") or model_raw.get("id") or ""
+        effort = model_raw.get("effort") or ""
+        if effort and effort.lower() not in name.lower():
+            return f"{name} ({effort})"
+        return name
+    if isinstance(model_raw, str):
+        return model_raw
+    return ""
+
+
+def _extract_context(data: dict) -> float | None:
+    ctx = data.get("context_window")
+    if isinstance(ctx, dict):
+        pct = ctx.get("used_percentage")
+        if isinstance(pct, (int, float)):
+            return float(pct)
+    return None
+
+
+def main() -> int:
+    use_color = "NO_COLOR" not in os.environ
+    raw = sys.stdin.read().strip()
+    try:
+        data = json.loads(raw) if raw else {}
+    except json.JSONDecodeError:
+        data = {}
+
+    if not isinstance(data, dict):
+        data = {}
+
+    parts: list[str] = []
+
+    # 1. Model (base) + cycle_mode (Agy, when available)
+    model = _extract_model(data) or "agent"
+    parts.append(_color("1;36", model, use_color))
+
+    cycle_mode = data.get("cycle_mode")
+    if isinstance(cycle_mode, str) and cycle_mode:
+        mode_color = "33" if cycle_mode == "auto" else ("35" if cycle_mode == "plan" else "36")
+        parts.append(_color(mode_color, cycle_mode, use_color))
+
+    # 2. Directory (base)
+    workspace = data.get("workspace") if isinstance(data.get("workspace"), dict) else {}
+    cwd = workspace.get("current_dir") or os.getcwd()
+    parts.append(_color("34", _shorten_path(cwd), use_color))
+
+    # 3. Git branch + dirty indicator + session diff lines (base + extension)
+    vcs = data.get("vcs") if isinstance(data.get("vcs"), dict) else {}
+    worktree = data.get("worktree") if isinstance(data.get("worktree"), dict) else {}
+    branch = vcs.get("branch") or worktree.get("branch") or ""
+    dirty = bool(vcs.get("dirty")) if "dirty" in vcs else False
+    if not branch:
+        branch, dirty = _git_info(cwd)
+    if branch:
+        branch_str = f"{branch}*" if dirty else branch
+        parts.append(_color("33" if dirty else "32", branch_str, use_color))
+
+    cost = data.get("cost") if isinstance(data.get("cost"), dict) else {}
+    added = cost.get("total_lines_added") or 0
+    removed = cost.get("total_lines_removed") or 0
+    if added or removed:
+        parts.append(_color("90", f"+{added}/-{removed}", use_color))
+
+    # 4. Context usage % (base)
+    ctx_pct = _extract_context(data)
+    if ctx_pct is not None:
+        pct_int = int(round(ctx_pct))
+        ctx_color = "31" if pct_int >= 85 else ("33" if pct_int >= 60 else "32")
+        parts.append(_color(ctx_color, f"ctx {pct_int}%", use_color))
+
+    # 5. Quota limits: Claude (rate_limits) or Agy (quota)
+    rate_limits = data.get("rate_limits") if isinstance(data.get("rate_limits"), dict) else {}
+    quota_pcts: dict[str, int] = {}
+    for key, label in (("five_hour", "5h"), ("seven_day", "7d")):
+        window = rate_limits.get(key)
+        if isinstance(window, dict):
+            pct = window.get("used_percentage")
+            if isinstance(pct, (int, float)):
+                quota_pcts[label] = int(round(pct))
+
+    quota = data.get("quota") if isinstance(data.get("quota"), dict) else {}
+    for bucket_id, bucket in quota.items():
+        if not isinstance(bucket, dict) or bucket.get("disabled") is True:
+            continue
+        rem = bucket.get("remaining_fraction")
+        if not isinstance(rem, (int, float)):
+            continue
+        used_pct = max(0, min(100, int(round((1.0 - float(rem)) * 100))))
+        bid = str(bucket_id).lower()
+        if any(tok in bid for tok in ("5h", "five", "5_hour", "5-hour")):
+            quota_pcts.setdefault("5h", used_pct)
+        elif any(tok in bid for tok in ("week", "7d")):
+            quota_pcts.setdefault("7d", used_pct)
+
+    for label in ("5h", "7d"):
+        if label in quota_pcts:
+            pct_int = quota_pcts[label]
+            win_color = "31" if pct_int >= 85 else ("33" if pct_int >= 60 else "90")
+            parts.append(_color(win_color, f"{label} {pct_int}%", use_color))
+
+    # 6. Agy session extras: sandbox, subagents/tasks
+    sandbox = data.get("sandbox") if isinstance(data.get("sandbox"), dict) else {}
+    if sandbox.get("enabled") is True:
+        parts.append(_color("33", "sandbox", use_color))
+
+    subagents = data.get("subagents")
+    if isinstance(subagents, list) and len(subagents) > 0:
+        parts.append(_color("90", f"{len(subagents)} sub", use_color))
+
+    task_count = data.get("task_count")
+    if isinstance(task_count, int) and task_count > 0:
+        parts.append(_color("90", f"{task_count} tasks", use_color))
+
+    # 7. Session cost (last) — Claude (total_cost_usd) or Agy (total_usd)
+    total_cost = cost.get("total_cost_usd")
+    if total_cost is None:
+        total_cost = cost.get("total_usd")
+    if isinstance(total_cost, (int, float)) and total_cost > 0:
+        parts.append(_color("35", f"${total_cost:.2f}", use_color))
+
+    sep = _color("90", " · ", use_color)
+    print(sep.join(parts))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

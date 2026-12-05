@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""Chezmoi modify script for ~/.claude/settings.json."""
+
+import json
+import sys
+
+STATUS_LINE = {
+    "type": "command",
+    "command": "~/.local/bin/agent-statusline",
+}
+
+
+def main() -> int:
+    raw = sys.stdin.read().strip()
+    data = json.loads(raw) if raw else {}
+    if not isinstance(data, dict):
+        data = {}
+    data["statusLine"] = STATUS_LINE
+    sys.stdout.write(json.dumps(data, indent=2) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

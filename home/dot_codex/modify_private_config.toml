@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Chezmoi modify script for ~/.codex/config.toml.
+
+Preserves all existing TOML sections and keys while ensuring [tui] has
+status_line and status_line_use_colors configured.
+"""
+
+import re
+import sys
+
+STATUS_ITEMS = [
+    "model-with-reasoning",
+    "current-dir",
+    "git-branch",
+    "context-used",
+    "five-hour-limit",
+    "weekly-limit",
+]
+
+STATUS_LINE_BLOCK = (
+    "status_line = [\n"
+    + "".join(f'  "{item}",\n' for item in STATUS_ITEMS)
+    + "]\n"
+    "status_line_use_colors = true\n"
+)
+
+SECTION_RE = re.compile(r"^\s*\[([^\]]+)\]\s*$")
+KEY_RE = re.compile(r"^\s*(status_line|status_line_use_colors)\s*=")
+
+
+def update_toml(text: str) -> str:
+    lines = text.splitlines(keepends=True)
+    out: list[str] = []
+    in_tui = False
+    found_tui = False
+    inserted_in_tui = False
+    skipping_multiline_array = False
+
+    for line in lines:
+        if skipping_multiline_array:
+            if "]" in line:
+                skipping_multiline_array = False
+            continue
+
+        sec_match = SECTION_RE.match(line)
+        if sec_match:
+            if in_tui and not inserted_in_tui:
+                out.append(STATUS_LINE_BLOCK)
+                inserted_in_tui = True
+            sec_name = sec_match.group(1).strip()
+            in_tui = sec_name == "tui"
+            if in_tui:
+                found_tui = True
+            out.append(line)
+            continue
+
+        if in_tui and KEY_RE.match(line):
+            if line.lstrip().startswith("status_line") and "[" in line and "]" not in line:
+                skipping_multiline_array = True
+            continue
+
+        out.append(line)
+
+    if in_tui and not inserted_in_tui:
+        if out and not out[-1].endswith("\n"):
+            out[-1] += "\n"
+        out.append(STATUS_LINE_BLOCK)
+    elif not found_tui:
+        if out and not out[-1].endswith("\n"):
+            out[-1] += "\n"
+        if out and out[-1].strip():
+            out.append("\n")
+        out.append("[tui]\n" + STATUS_LINE_BLOCK)
+
+    return "".join(out)
+
+
+def main() -> int:
+    raw = sys.stdin.read()
+    sys.stdout.write(update_toml(raw))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
