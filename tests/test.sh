@@ -78,6 +78,21 @@ done
 grep -qx 'fake install 1.2.3' "$t/node/first" || fail "node not installed"
 grep -qx 'present: node 1.2.3' "$t/node/second" || fail "node reinstalled"
 
+echo "== apt gets only the missing packages"
+mkdir -p "$t/apt/bin"
+cp install.sh "$t/apt/"
+printf '#!/bin/sh\necho "fake apt-get $*"\n' >"$t/apt/bin/apt-get"
+printf '#!/bin/sh\nexit 0\n' >"$t/apt/bin/apt-cache"
+printf '#!/bin/sh\n[ "$1" != -n ] || shift\nexec "$@"\n' >"$t/apt/bin/sudo"
+cp "$t/dry/bin/dpkg-query" "$t/apt/bin/"
+chmod +x "$t"/apt/bin/*
+printf 'here\ngone\n' >"$t/apt/packages.txt"
+env -i HOME="$t/apt" PATH="$t/apt/bin:/usr/bin:/bin" "$t/apt/install.sh" --apt >"$t/apt/out" || fail "apt run"
+grep -qx 'fake apt-get install -y --no-upgrade gone' "$t/apt/out" || fail "apt got the wrong packages"
+echo here >"$t/apt/packages.txt"
+env -i HOME="$t/apt" PATH="$t/apt/bin:/usr/bin:/bin" "$t/apt/install.sh" --apt >"$t/apt/out" || fail "apt rerun"
+if grep -q 'fake apt-get' "$t/apt/out"; then fail "apt called with nothing missing"; fi
+
 echo "== curl installer runs once"
 mkdir -p "$t/bin" "$t/home" "$t/repo"
 cp install.sh "$t/repo/"
