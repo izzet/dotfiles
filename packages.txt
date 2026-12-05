@@ -76,16 +76,19 @@ fio                                                             tag:perf
 iperf3                   pixi:iperf                             tag:perf
 
 # --- node ---
-# fnm manages Node.js versions. These stay above the agents, which need Node.
-fnm     apt:- pixi:-  curl:https://fnm.vercel.app/install  args:--skip-shell,--install-dir,$HOME/.local/bin  tag:node,agents
-node    apt:- pixi:-  script:installers/node-lts.sh  unless:$HOME/.local/share/fnm/aliases/default/bin/node  module:nodejs,node  tag:node,agents
+# fnm manages Node.js versions. These stay above pi, which needs Node.
+fnm     apt:- pixi:-  curl:https://fnm.vercel.app/install  args:--skip-shell,--install-dir,$HOME/.local/bin  tag:node,agents-extra,pi
+node    apt:- pixi:-  script:installers/node-lts.sh  unless:$HOME/.local/share/fnm/aliases/default/bin/node  module:nodejs,node  tag:node,agents-extra,pi
 
 # --- agent tools ---
-herdr   apt:- pixi:-  curl:https://herdr.dev/install.sh             tag:agents
+herdr   apt:- pixi:-  curl:https://herdr.dev/install.sh             tag:agents,herdr
 
 # --- coding agents ---
+# agents: the usual set. agents-extra: others to use now and then. Each tool
+# also has its own tag.
 # These update themselves. pi needs Node.js 22.19 or newer, provided above.
-claude  apt:- pixi:-  curl:https://claude.ai/install.sh             tag:agents
-codex   apt:- pixi:-  curl:https://chatgpt.com/codex/install.sh     env:CODEX_NON_INTERACTIVE=1  tag:agents
-agy     apt:- pixi:-  curl:https://antigravity.google/cli/install.sh tag:agents
-pi      apt:- pixi:-  curl:https://pi.dev/install.sh                tty:no  tag:agents
+claude  apt:- pixi:-  curl:https://claude.ai/install.sh             tag:agents,claude
+codex   apt:- pixi:-  curl:https://chatgpt.com/codex/install.sh     env:CODEX_NON_INTERACTIVE=1  tag:agents,codex
+agy     apt:- pixi:-  curl:https://antigravity.google/cli/install.sh tag:agents,agy
+pi      apt:- pixi:-  curl:https://pi.dev/install.sh                tty:no  tag:agents-extra,pi
+opencode apt:- pixi:-  curl:https://opencode.ai/install              args:--no-modify-path  tag:agents-extra,opencode
