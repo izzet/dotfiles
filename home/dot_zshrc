@@ -67,8 +67,12 @@ if [[ -t 0 ]] && (( $+commands[fzf] )); then
   unset finder
 fi
 
-# Node versions, where fnm is installed
+# Node versions and pnpm, where installed
 (( $+commands[fnm] )) && eval "$(fnm env --use-on-cd --shell zsh)"
+if [[ -d "${PNPM_HOME:-$HOME/.local/share/pnpm}" ]]; then
+  export PNPM_HOME="${PNPM_HOME:-$HOME/.local/share/pnpm}"
+  export PATH="$PNPM_HOME:$PATH"
+fi
 
 # Directory jumping and per-project environments, where installed
 (( $+commands[zoxide] )) && eval "$(zoxide init zsh)"

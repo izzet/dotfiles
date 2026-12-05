@@ -83,6 +83,7 @@ iperf3                   pixi:iperf                             tag:perf
 # node is pinned by NODE_VERSION; unless:- always runs its script, which checks.
 fnm     apt:- pixi:-  curl:https://fnm.vercel.app/install  args:--skip-shell,--install-dir,$HOME/.local/bin  tag:node,agents-extra,pi
 node    apt:- pixi:-  script:installers/node.sh  env:NODE_VERSION=26.14.0  unless:-  tag:node,agents-extra,pi
+pnpm    apt:- pixi:-  curl:https://get.pnpm.io/install.sh  unless:$HOME/.local/share/pnpm/pnpm  tag:node
 
 # --- agent tools ---
 herdr   apt:- pixi:-  curl:https://herdr.dev/install.sh             tag:agents,herdr
