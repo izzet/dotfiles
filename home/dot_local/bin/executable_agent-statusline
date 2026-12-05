@@ -8,10 +8,11 @@ use_color=1
 
 input=$(cat)
 
-# Parse JSON payload via awk and emit tab-separated fields:
+# Parse JSON payload via awk and emit \x1f-separated fields:
 #   model, effort, cycle_mode, cwd, vcs_branch, vcs_dirty, worktree_branch,
-#   ctx_pct, fh_pct, sd_pct, added, removed, cost, sandbox, sub_count, task_count
-parsed=$(printf '%s' "$input" | awk '
+#   ctx_pct, fh_pct, sd_pct, added, removed, cost, sandbox, sub_count,
+#   task_count, is_claude, transcript_path, settings_effort
+parsed=$(printf '%s' "$input" | awk -v home="$HOME" -v pwd_dir="$PWD" -v env_effort="${CLAUDE_CODE_EFFORT_LEVEL:-}" -v env_claude="${CLAUDECODE:-}" '
 function next_tok(    c, s, esc) {
   while (pos <= len) {
     c = substr(buf, pos, 1)
@@ -49,7 +50,7 @@ function next_tok(    c, s, esc) {
   return ""
 }
 
-function parse_val(path,    t, key, count) {
+function parse_val(path, out,    t, key, count, d) {
   t = next_tok()
   if (t == "{") {
     while (1) {
@@ -59,7 +60,7 @@ function parse_val(path,    t, key, count) {
       if (substr(t, 1, 2) == "S:") {
         key = substr(t, 3)
         next_tok() # ":"
-        parse_val(path == "" ? key : path "." key)
+        parse_val((path == "" ? key : path "." key), out)
       }
     }
   } else if (t == "[") {
@@ -76,7 +77,7 @@ function parse_val(path,    t, key, count) {
           t = next_tok()
           if (t == "" || t == "}") break
           if (t == ",") continue
-          if (substr(t, 1, 2) == "S:") { next_tok(); parse_val("") }
+          if (substr(t, 1, 2) == "S:") { next_tok(); parse_val("", out) }
         }
       } else if (t == "[") {
         # consume nested array
@@ -89,12 +90,56 @@ function parse_val(path,    t, key, count) {
         }
       }
     }
-    if (path == "subagents") vals["sub_count"] = count
+    if (path == "subagents") out["sub_count"] = count
   } else if (substr(t, 1, 2) == "S:") {
-    vals[path] = substr(t, 3)
+    if (path != "") out[path] = substr(t, 3)
   } else if (substr(t, 1, 2) == "B:") {
-    if (t != "B:null") vals[path] = substr(t, 3)
+    if (path != "" && t != "B:null") out[path] = substr(t, 3)
   }
+}
+
+function parse_json(str, out,    k) {
+  for (k in out) delete out[k]
+  buf = str; len = length(buf); pos = 1
+  if (len > 0) parse_val("", out)
+}
+
+function read_file_str(path,    rc, line, s, opened) {
+  s = ""; opened = 0
+  while ((rc = (getline line < path)) > 0) {
+    opened = 1
+    s = s (s != "" ? "\n" : "") line
+  }
+  if (rc == 0) opened = 1
+  if (opened) close(path)
+  return s
+}
+
+function claude_settings_effort(cwd, home, mid,    nfiles, files, i, raw, svals, base_mid, eff) {
+  nfiles = 0
+  if (cwd != "") {
+    files[++nfiles] = cwd "/.claude/settings.local.json"
+    files[++nfiles] = cwd "/.claude/settings.json"
+  }
+  if (home != "") {
+    files[++nfiles] = home "/.claude/settings.local.json"
+    files[++nfiles] = home "/.claude/settings.json"
+  }
+  base_mid = mid
+  sub(/\[[^]]+\]$/, "", base_mid)
+  sub(/-[0-9]{8}$/, "", base_mid)
+
+  for (i = 1; i <= nfiles; i++) {
+    raw = read_file_str(files[i])
+    if (raw == "") continue
+    parse_json(raw, svals)
+    eff = svals["env.CLAUDE_CODE_EFFORT_LEVEL"]
+    if (eff == "" && mid != "") eff = svals["modelSettings." mid ".effortLevel"]
+    if (eff == "" && base_mid != "" && base_mid != mid) eff = svals["modelSettings." base_mid ".effortLevel"]
+    if (eff == "") eff = svals["effortLevel"]
+    if (eff != "") return eff
+  }
+  return ""
 }
 
 function round_int(x) {
@@ -105,24 +150,29 @@ function round_int(x) {
 BEGIN { buf = "" }
 { buf = buf (NR > 1 ? "\n" : "") $0 }
 END {
-  len = length(buf); pos = 1
-  parse_val("")
+  parse_json(buf, vals)
 
   model = (vals["model.display_name"] != "" ? vals["model.display_name"] : (vals["model.id"] != "" ? vals["model.id"] : vals["model"]))
   effort = vals["model.effort"]
+  if (effort == "") effort = vals["effort"]
+  if (effort == "") effort = vals["effort_level"]
+  if (effort == "") effort = vals["reasoning_effort"]
   cycle_mode = vals["cycle_mode"]
   cwd = vals["workspace.current_dir"]
   vcs_branch = vals["vcs.branch"]
   vcs_dirty = vals["vcs.dirty"]
   worktree_branch = vals["worktree.branch"]
   ctx_pct = round_int(vals["context_window.used_percentage"])
+  transcript_path = vals["transcript_path"]
 
   fh_pct = round_int(vals["rate_limits.five_hour.used_percentage"])
   sd_pct = round_int(vals["rate_limits.seven_day.used_percentage"])
 
   # Agy quota buckets: quota.<bucket_id>.remaining_fraction
+  has_quota = 0
   for (k in vals) {
     if (k ~ /^quota\.[^.]+\.remaining_fraction$/) {
+      has_quota = 1
       bid = k
       sub(/^quota\./, "", bid)
       sub(/\.remaining_fraction$/, "", bid)
@@ -144,14 +194,55 @@ END {
   sub_count = (vals["sub_count"] != "" ? vals["sub_count"] : 0)
   task_count = (vals["task_count"] != "" ? vals["task_count"] : 0)
 
-  printf "%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\n", \
+  is_claude = 0
+  if (cycle_mode == "" && !has_quota && vals["cost.total_usd"] == "") {
+    if (env_claude != "" || transcript_path != "" || vals["cost.total_cost_usd"] != "" || fh_pct != "" || sd_pct != "" || vals["model.id"] ~ /^claude-/) {
+      is_claude = 1
+    }
+  }
+
+  settings_effort = ""
+  if (effort == "" && is_claude && env_effort == "") {
+    settings_effort = claude_settings_effort((cwd != "" ? cwd : pwd_dir), home, vals["model.id"])
+  }
+
+  printf "%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\n", \
     model, effort, cycle_mode, cwd, vcs_branch, vcs_dirty, worktree_branch, \
-    ctx_pct, fh_pct, sd_pct, added, removed, cost, sandbox, sub_count, task_count
+    ctx_pct, fh_pct, sd_pct, added, removed, cost, sandbox, sub_count, task_count, \
+    is_claude, transcript_path, settings_effort
 }
 ')
 
 IFS=$'\x1f' read -r model effort cycle_mode cwd vcs_branch vcs_dirty worktree_branch \
-  ctx_pct fh_pct sd_pct added removed cost sandbox sub_count task_count <<<"$parsed"
+  ctx_pct fh_pct sd_pct added removed cost sandbox sub_count task_count \
+  is_claude transcript_path settings_effort <<<"$parsed"
+
+# Claude Code statusLine JSON does not expose active effort yet; resolve from
+# env override, recent transcript changes (/effort or /model), or settings.json.
+if [[ -z "$effort" && "$is_claude" == "1" ]]; then
+  if [[ -n "${CLAUDE_CODE_EFFORT_LEVEL:-}" ]]; then
+    effort="$CLAUDE_CODE_EFFORT_LEVEL"
+  else
+    if [[ -n "$transcript_path" && -r "$transcript_path" ]]; then
+      effort=$(tail -c 65536 "$transcript_path" 2>/dev/null | awk '
+        match($0, /<local-command-stdout>[^<]*<\/local-command-stdout>/) {
+          s = substr($0, RSTART, RLENGTH)
+          if (match(s, /with `?(low|medium|high|xhigh|max)`? effort/)) {
+            v = substr(s, RSTART, RLENGTH)
+            gsub(/with |`| effort/, "", v)
+            found = v
+          } else if (match(s, /effort[^<]*to `?(low|medium|high|xhigh|max)`?/)) {
+            v = substr(s, RSTART, RLENGTH)
+            sub(/.*to `?/, "", v); gsub(/`/, "", v)
+            found = v
+          }
+        }
+        END { if (found != "") print found }
+      ')
+    fi
+    [[ -z "$effort" ]] && effort="$settings_effort"
+  fi
+fi
 
 color() {
   local code="$1" text="$2"

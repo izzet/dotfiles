@@ -214,6 +214,44 @@ EOF
 )
 [ "$claude_out" = "Sonnet 4.6 · ~/p/app · +10/-2 · ctx 25% · 5h 12% · 7d 34% · \$0.14" ] || fail "claude statusline: $claude_out"
 
+mkdir -p "$t/claude/.claude"
+cat >"$t/claude/.claude/settings.json" <<'EOF'
+{
+  "effortLevel": "high",
+  "modelSettings": {
+    "claude-sonnet-5": {
+      "effortLevel": "medium"
+    }
+  }
+}
+EOF
+claude_model_eff=$(NO_COLOR=1 HOME="$t/claude" "$repo/home/dot_local/bin/executable_agent-statusline" <<EOF
+{"model":{"id":"claude-sonnet-5","display_name":"Sonnet 5"},"workspace":{"current_dir":"$t/claude/proj"},"cost":{"total_cost_usd":0.1}}
+EOF
+)
+[ "$claude_model_eff" = "Sonnet 5 (medium) · ~/proj · \$0.10" ] || fail "claude modelSettings effort: $claude_model_eff"
+
+claude_def_eff=$(NO_COLOR=1 HOME="$t/claude" "$repo/home/dot_local/bin/executable_agent-statusline" <<EOF
+{"model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},"workspace":{"current_dir":"$t/claude/proj"},"cost":{"total_cost_usd":0.1}}
+EOF
+)
+[ "$claude_def_eff" = "Opus 5.5 (high) · ~/proj · \$0.10" ] || fail "claude effortLevel fallback: $claude_def_eff"
+
+claude_env_eff=$(NO_COLOR=1 HOME="$t/claude" CLAUDE_CODE_EFFORT_LEVEL=max "$repo/home/dot_local/bin/executable_agent-statusline" <<EOF
+{"model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},"workspace":{"current_dir":"$t/claude/proj"},"cost":{"total_cost_usd":0.1}}
+EOF
+)
+[ "$claude_env_eff" = "Opus 5.5 (max) · ~/proj · \$0.10" ] || fail "claude env effort: $claude_env_eff"
+
+cat >"$t/claude/transcript.jsonl" <<'EOF'
+{"type":"user","message":{"content":"<local-command-stdout>Set model to `Opus 5.5` and saved as your default for new sessions with `low` effort</local-command-stdout>"}}
+EOF
+claude_tr_eff=$(NO_COLOR=1 HOME="$t/claude" "$repo/home/dot_local/bin/executable_agent-statusline" <<EOF
+{"model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},"transcript_path":"$t/claude/transcript.jsonl","workspace":{"current_dir":"$t/claude/proj"},"cost":{"total_cost_usd":0.1}}
+EOF
+)
+[ "$claude_tr_eff" = "Opus 5.5 (low) · ~/proj · \$0.10" ] || fail "claude transcript effort: $claude_tr_eff"
+
 agy_out=$(NO_COLOR=1 HOME=/home/testuser "$repo/home/dot_local/bin/executable_agent-statusline" <<'EOF'
 {"model":{"display_name":"Gemini 4 Hydrogen","effort":"medium"},"cycle_mode":"auto","workspace":{"current_dir":"/home/testuser/projects/app"},"vcs":{"branch":"main","dirty":true},"context_window":{"used_percentage":14.2},"quota":{"gemini-5h":{"remaining_fraction":0.94},"gemini-weekly":{"remaining_fraction":0.90}},"sandbox":{"enabled":true},"subagents":[{"id":"a1"},{"id":"a2"}],"task_count":1,"cost":{"total_usd":0.4213}}
 EOF
