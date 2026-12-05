@@ -1,70 +1,105 @@
 # dotfiles
 
 Managed with [chezmoi](https://www.chezmoi.io). Files under `home/` map to `~`.
+Written for Debian and Ubuntu (including WSL and ChromeOS Linux), and for
+clusters without root.
+
+These are personal: `.gitconfig` carries my name and email, so change it if you
+reuse them.
 
 ## New machine
 
-Install chezmoi. Without root, this also fetches the repo and applies it:
+Needs `curl`. No GitHub account or key is required.
 
-    sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin" init <repo-url>
+**1. Get chezmoi and the repo.** This changes nothing in your home folder yet
+beyond installing chezmoi and cloning:
+
+    sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin" init izzet
+
+**2. Preview, then apply.**
+
     ~/.local/bin/chezmoi diff
     ~/.local/bin/chezmoi apply
 
-Then install the tools:
+Applying replaces `~/.zshrc`, `~/.gitconfig`, `~/.ssh/config`, `~/.tmux.conf`
+and the Neovim and herdr configs. First move anything this machine needs into
+the local files listed under "Not tracked".
 
-    "$(~/.local/bin/chezmoi source-path)/../install.sh"
+**3. Install the tools.** Preview first:
 
-`install.sh` uses apt if you have root on Debian, Ubuntu or WSL, and pixi
-otherwise. Both read `packages.txt`.
+    cd "$(~/.local/bin/chezmoi source-path)/.."
+    ./install.sh --dry-run
+    ./install.sh
 
-    install.sh                      # untagged packages only
-    install.sh --tags=hpc,perf      # plus these groups (python, hpc, perf, node, agents,
-                                    # agents-extra, dev, all)
-    install.sh --dry-run            # preview
+**4. Use zsh.** Where you can, change the login shell, then log in again:
 
-Set `DOTFILES_TAGS` to avoid repeating the tags on a machine. With pixi,
-anything the system or an environment module already provides is not installed;
-`--all` overrides that. Modules are matched by name, so check the report.
+    chsh -s "$(command -v zsh)"
 
-Running it again only installs what is missing; it does not upgrade. A package
-that apt or pixi lacks can name a `curl:` installer and `env:` variables for it
-(see the top of `packages.txt`). Update those tools with their own commands.
+Otherwise add this to the end of `~/.bashrc`:
 
-`agents` is claude, codex, agy and herdr. `agents-extra` is pi and opencode,
-plus fnm and Node.js for pi. Each also has its own tag, such as `--tags=claude`.
-
-Agent installers may edit shell files, so run `chezmoi status` after installing
-them. Sign in to each agent separately; credentials are not tracked.
-
-Node is pinned the same way, by `NODE_VERSION` in `packages.txt`; projects can
-still choose their own with `.nvmrc`. Neovim comes from pixi on every machine, pinned in `packages.txt`, so all of
-them run the same version. To upgrade, change the pin and rerun `install.sh`.
-
-If your home quota is small, put `export PIXI_HOME=/path` in
-`~/.zshrc.env.local`, and export it before running `install.sh`.
-
-If `chsh` is not allowed, add this to the end of `~/.bashrc`:
-
+    export PATH="$HOME/.pixi/bin:$PATH"
     if [[ $- == *i* ]] && command -v zsh >/dev/null; then exec zsh; fi
 
-zsh must be on `PATH` at that point (for pixi, `~/.pixi/bin`).
+## Updating a machine
+
+    chezmoi update    # pull and apply
+    "$(chezmoi source-path)/../install.sh"    # if the package list changed
+
+## What gets installed
+
+`install.sh` reads `packages.txt`. It uses apt if you have root on Debian or
+Ubuntu, and pixi otherwise; force one with `--apt` or `--pixi`. Running it again
+only installs what is missing and upgrades nothing.
+
+    ./install.sh                      # untagged packages only
+    ./install.sh --tags=hpc,perf      # plus tagged groups
+    ./install.sh --tags=all
+
+| Tag | Adds |
+|---|---|
+| `python` | pipx, IPython, uv, Python headers |
+| `hpc` | OpenMPI, HDF5 tools, hwloc, numactl |
+| `perf` | perf, valgrind, strace, hyperfine, sysstat, fio, iperf3 |
+| `dev` | shellcheck |
+| `node` | fnm and Node.js |
+| `agents` | claude, codex, agy, herdr |
+| `agents-extra` | pi, opencode, and Node.js for pi |
+
+Each agent also has its own tag, such as `--tags=claude`. Set `DOTFILES_TAGS` to
+avoid repeating tags on a machine.
+
+- **Pinned versions:** Neovim comes from pixi on every machine, and Node.js is
+  set by `NODE_VERSION`. To upgrade, change `packages.txt` and rerun. Projects
+  can still pick their own Node with `.nvmrc`.
+- **pixi mode:** anything the system or an environment module already provides
+  is not installed (`--all` overrides this). Modules are matched by name, so
+  check the report.
+- **Small home quota:** put `export PIXI_HOME=/path` in `~/.zshrc.env.local`,
+  and export it before running `install.sh`.
+- **Agents:** their installers may edit shell files. Check `chezmoi status`;
+  `chezmoi apply --force ~/.zshrc` restores the tracked file. Sign in to each
+  agent separately.
 
 ## Not tracked
 
-Per-machine settings: `~/.zshrc.env.local`, `~/.zshrc.local`, `~/.gitconfig.local`,
-`~/.ssh/config.local`, `~/.tmux.conf.local`. Never add private keys or tokens.
+Per-machine settings go in `~/.zshrc.env.local`, `~/.zshrc.local`,
+`~/.gitconfig.local`, `~/.ssh/config.local`, `~/.tmux.conf.local` and
+`~/.config/nvim/local.lua`. This repo is public: never add private keys, tokens
+or work hostnames.
 
 ## Daily use
 
     chezmoi edit ~/.zshrc
     chezmoi diff
     chezmoi apply
-    chezmoi update    # pull and apply on another machine
 
-## Neovim
+## Neovim and the clipboard
 
-One file, no plugins. Space is the leader key. Machine-specific settings go in
-`~/.config/nvim/local.lua` (not tracked).
+One file, no plugins. Space is the leader key, and `Space y` copies.
+
+Copying uses OSC 52, which the terminal must support. On a local Linux machine,
+herdr uses `wl-copy`, `xclip` or `xsel` instead when one is installed; under
+ChromeOS that kept copies inside Linux, and removing `xclip` fixed it.
 
 ## Tests
 
