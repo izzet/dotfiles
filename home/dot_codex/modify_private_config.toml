@@ -5,6 +5,7 @@ set -euo pipefail
 read -r -d '' STATUS_LINE_BLOCK <<'EOF' || true
 status_line = [
   "model-with-reasoning",
+  "permissions",
   "current-dir",
   "git-branch",
   "context-used",
