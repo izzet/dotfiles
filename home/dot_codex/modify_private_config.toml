@@ -1,86 +1,8 @@
-#!/bin/sh
-# Chezmoi modify script for ~/.codex/config.toml.
-set -eu
+#!/usr/bin/env bash
+# Chezmoi modify script for ~/.codex/config.toml (pure bash).
+set -euo pipefail
 
-if command -v python3 >/dev/null 2>&1; then
-  exec python3 -c '
-import re, sys
-
-STATUS_ITEMS = [
-    "model-with-reasoning",
-    "current-dir",
-    "git-branch",
-    "context-used",
-    "five-hour-limit",
-    "weekly-limit",
-]
-
-STATUS_LINE_BLOCK = (
-    "status_line = [\n"
-    + "".join(f"  \"{item}\",\n" for item in STATUS_ITEMS)
-    + "]\n"
-    "status_line_use_colors = true\n"
-)
-
-SECTION_RE = re.compile(r"^\s*\[([^\]]+)\]\s*$")
-KEY_RE = re.compile(r"^\s*(status_line|status_line_use_colors)\s*=")
-
-
-def update_toml(text: str) -> str:
-    lines = text.splitlines(keepends=True)
-    out: list[str] = []
-    in_tui = False
-    found_tui = False
-    inserted_in_tui = False
-    skipping_multiline_array = False
-
-    for line in lines:
-        if skipping_multiline_array:
-            if "]" in line:
-                skipping_multiline_array = False
-            continue
-
-        sec_match = SECTION_RE.match(line)
-        if sec_match:
-            if in_tui and not inserted_in_tui:
-                out.append(STATUS_LINE_BLOCK)
-                inserted_in_tui = True
-            sec_name = sec_match.group(1).strip()
-            in_tui = sec_name == "tui"
-            if in_tui:
-                found_tui = True
-            out.append(line)
-            continue
-
-        if in_tui and KEY_RE.match(line):
-            if line.lstrip().startswith("status_line") and "[" in line and "]" not in line:
-                skipping_multiline_array = True
-            continue
-
-        out.append(line)
-
-    if in_tui and not inserted_in_tui:
-        if out and not out[-1].endswith("\n"):
-            out[-1] += "\n"
-        out.append(STATUS_LINE_BLOCK)
-    elif not found_tui:
-        if out and not out[-1].endswith("\n"):
-            out[-1] += "\n"
-        if out and out[-1].strip():
-            out.append("\n")
-        out.append("[tui]\n" + STATUS_LINE_BLOCK)
-
-    return "".join(out)
-
-
-sys.stdout.write(update_toml(sys.stdin.read()))
-'
-fi
-
-existing=$(cat)
-if [ -z "${existing}" ]; then
-  cat <<'EOF'
-[tui]
+read -r -d '' STATUS_LINE_BLOCK <<'EOF' || true
 status_line = [
   "model-with-reasoning",
   "current-dir",
@@ -91,6 +13,60 @@ status_line = [
 ]
 status_line_use_colors = true
 EOF
-else
-  printf '%s\n' "${existing}"
+
+in_tui=0
+found_tui=0
+inserted_in_tui=0
+skip_array=0
+has_lines=0
+last_nonempty=0
+
+while IFS= read -r line || [[ -n "$line" ]]; do
+  has_lines=1
+  if ((skip_array)); then
+    [[ "$line" == *"]"* ]] && skip_array=0
+    continue
+  fi
+
+  if [[ "$line" =~ ^[[:space:]]*\[([^\]]+)\][[:space:]]*$ ]]; then
+    if ((in_tui && !inserted_in_tui)); then
+      printf '%s\n' "$STATUS_LINE_BLOCK"
+      inserted_in_tui=1
+    fi
+    sec="${BASH_REMATCH[1]}"
+    sec="${sec#"${sec%%[![:space:]]*}"}"
+    sec="${sec%"${sec##*[![:space:]]}"}"
+    if [[ "$sec" == "tui" ]]; then
+      in_tui=1
+      found_tui=1
+    else
+      in_tui=0
+    fi
+    printf '%s\n' "$line"
+    last_nonempty=1
+    continue
+  fi
+
+  if ((in_tui)) && [[ "$line" =~ ^[[:space:]]*(status_line|status_line_use_colors)[[:space:]]*= ]]; then
+    if [[ "$line" =~ ^[[:space:]]*status_line[[:space:]]*= ]] && [[ "$line" == *"["* ]] && [[ "$line" != *"]"* ]]; then
+      skip_array=1
+    fi
+    continue
+  fi
+
+  printf '%s\n' "$line"
+  if [[ -n "${line//[[:space:]]/}" ]]; then
+    last_nonempty=1
+  else
+    last_nonempty=0
+  fi
+done
+
+if ((in_tui && !inserted_in_tui)); then
+  printf '%s\n' "$STATUS_LINE_BLOCK"
+elif ((!found_tui)); then
+  if ((has_lines && last_nonempty)); then
+    printf '\n'
+  fi
+  printf '[tui]\n%s\n' "$STATUS_LINE_BLOCK"
 fi
