@@ -13,14 +13,24 @@ jobs:
     runs-on: ubuntu-latest
     # Same release as the Chromebook's Linux environment.
     container: debian:trixie
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Install test tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git openssh-client shellcheck zsh
+          apt-get install -y --no-install-recommends ca-certificates curl git openssh-client shellcheck zsh tmux fzf
           curl -fsSL https://get.chezmoi.io -o /tmp/chezmoi.sh
           sh /tmp/chezmoi.sh -b /usr/local/bin -t v2.74.2
       - uses: actions/checkout@v7
+      - name: Install the pinned Neovim
+        # The same source and version as on real machines (see packages.txt).
+        run: |
+          export PIXI_HOME=/opt/pixi PIXI_NO_PATH_UPDATE=1 DO_NOT_TRACK=1
+          curl -fsSL https://pixi.sh/install.sh -o /tmp/pixi.sh
+          sh /tmp/pixi.sh
+          pin=$(sed 's/#.*//' packages.txt | tr ' \t' '\n\n' | sed -n 's/^pixi:\(nvim=.*\)$/\1/p')
+          test -n "$pin"
+          "$PIXI_HOME/bin/pixi" global install "$pin"
+          echo "$PIXI_HOME/bin" >> "$GITHUB_PATH"
       - name: Run checks
         run: CHECK_APT_NAMES=1 ./tests/test.sh

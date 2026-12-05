@@ -128,15 +128,13 @@ grep -qx 'local script ran' "$t/first" || fail "local script did not run"
 grep -qx 'present: bin' "$t/second" || fail "path in unless: not honored"
 
 echo "== nvim config loads"
-if command -v nvim >/dev/null 2>&1; then
+if have nvim; then
     mkdir -p "$t/vim/config"
     cp -r "$repo/home/dot_config/nvim" "$t/vim/config/"
     env HOME="$t/vim" XDG_CONFIG_HOME="$t/vim/config" XDG_DATA_HOME="$t/vim/data" \
         XDG_STATE_HOME="$t/vim/state" nvim --headless +qa >"$t/vim.out" 2>&1 ||
         fail "nvim exited with an error"
     [ ! -s "$t/vim.out" ] || { cat "$t/vim.out" >&2; fail "nvim config"; }
-else
-    echo "skip: no nvim"
 fi
 
 echo "== chezmoi apply into an empty home"
@@ -148,7 +146,7 @@ if have chezmoi && have zsh; then
     env -i HOME="$t/dot" PATH="$PATH" TERM=dumb zsh -ic true 2>"$t/err" || fail "zsh did not start"
     [ ! -s "$t/err" ] || { cat "$t/err" >&2; fail "zsh printed errors"; }
     # Key bindings need a terminal; script provides one.
-    if command -v fzf >/dev/null 2>&1 && command -v script >/dev/null 2>&1; then
+    if have fzf && have script; then
         env -i HOME="$t/dot" PATH="$PATH" TERM=xterm SHELL=/bin/sh \
             script -qec "zsh -ic 'bindkey \"^R\"'" /dev/null </dev/null |
             grep -q fzf-history-widget || fail "fzf not bound to Ctrl-R"
@@ -160,7 +158,7 @@ if have chezmoi && have zsh; then
 fi
 
 echo "== tmux config loads"
-if command -v tmux >/dev/null 2>&1; then
+if have tmux; then
     # A private server, so running sessions are untouched.
     mkdir "$t/tmux"
     env -u TMUX HOME="$t/tmux" TMUX_TMPDIR="$t/tmux" tmux -L test -f /dev/null \
@@ -168,8 +166,6 @@ if command -v tmux >/dev/null 2>&1; then
         >"$t/tmux.out" 2>&1 || { cat "$t/tmux.out" >&2; fail "tmux config"; }
     # tmux exits 0 on a bad option, so any output counts as a failure.
     [ ! -s "$t/tmux.out" ] || { cat "$t/tmux.out" >&2; fail "tmux config"; }
-else
-    echo "skip: no tmux"
 fi
 
 # Needs current apt lists, so only on request.
