@@ -8,6 +8,7 @@ IFS='' read -r -d '' STATUS_LINE_BLOCK <<'EOF' || true
     "command": "~/.local/bin/agent-statusline"
   }
 EOF
+STATUS_LINE_BLOCK="${STATUS_LINE_BLOCK%$'\n'}"
 
 input=$(cat)
 if [[ -z "${input//[[:space:]]/}" ]]; then

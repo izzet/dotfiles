@@ -11,6 +11,7 @@ IFS='' read -r -d '' STATUS_LINE_BLOCK <<'EOF' || true
     "stack_with_default": false
   }
 EOF
+STATUS_LINE_BLOCK="${STATUS_LINE_BLOCK%$'\n'}"
 
 input=$(cat)
 if [[ -z "${input//[[:space:]]/}" ]]; then
