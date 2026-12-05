@@ -36,7 +36,8 @@ plus fnm and Node.js for pi. Each also has its own tag, such as `--tags=claude`.
 Agent installers may edit shell files, so run `chezmoi status` after installing
 them. Sign in to each agent separately; credentials are not tracked.
 
-Neovim comes from pixi on every machine, pinned in `packages.txt`, so all of
+Node is pinned the same way, by `NODE_VERSION` in `packages.txt`; projects can
+still choose their own with `.nvmrc`. Neovim comes from pixi on every machine, pinned in `packages.txt`, so all of
 them run the same version. To upgrade, change the pin and rerun `install.sh`.
 
 If your home quota is small, put `export PIXI_HOME=/path` in

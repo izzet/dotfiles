@@ -256,6 +256,7 @@ if [ "$mode" = apt ]; then
         if [ "$apt" = - ]; then
             name=${cmds%%,*}
             name=${name##*/}
+            [ "$name" != - ] || name=$apt
             if [ "$url" = - ] && [ "$pixi" != - ]; then
                 pinned="$pinned$pixi$nl"
             elif [ "$url" = - ]; then
@@ -323,7 +324,9 @@ else
         fi
         if [ "$pixi" = - ] && [ "$url" != - ]; then
             name=${cmds%%,*}
-            installers="$installers${name##*/} $url $vars $args $tty$nl"
+            name=${name##*/}
+            [ "$name" != - ] || name=$apt
+            installers="$installers$name $url $vars $args $tty$nl"
         elif [ "$pixi" = - ]; then
             skipped="$skipped  $apt: apt only, not installed with pixi$nl"
         else
