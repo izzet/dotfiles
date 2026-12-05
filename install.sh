@@ -250,7 +250,6 @@ nl='
 '
 
 if [ "$mode" = apt ]; then
-    [ -n "$dry_run" ] || as_root apt-get update
     install=
     while read -r apt pixi cmds mods url vars args tty; do
         if [ "$apt" = - ]; then
@@ -266,29 +265,40 @@ if [ "$mode" = apt ]; then
             else
                 installers="$installers$name $url $vars $args $tty$nl"
             fi
-        elif [ -z "$dry_run" ] && ! apt-cache show "$apt" >/dev/null 2>&1; then
-            failed="$failed  $apt: apt has no such package here$nl"
         else
             install="$install $apt"
         fi
     done <<LIST
 $wanted
 LIST
-    # Word splitting is intended: one argument per package.
+    # Only missing packages go to apt, so reruns are quiet and need no update.
+    have=0
+    missing=
+    for pkg in $install; do
+        if [ "$(dpkg-query -W -f='${db:Status-Status}' "$pkg" 2>/dev/null)" = installed ]; then
+            have=$((have + 1))
+        else
+            missing="$missing $pkg"
+        fi
+    done
+    echo "already installed: $have"
     if [ -n "$dry_run" ]; then
-        have=0
-        missing=
-        for pkg in $install; do
-            if [ "$(dpkg-query -W -f='${db:Status-Status}' "$pkg" 2>/dev/null)" = installed ]; then
-                have=$((have + 1))
+        echo "would install:${missing:- nothing}"
+    elif [ -n "$missing" ]; then
+        as_root apt-get update
+        install=
+        for pkg in $missing; do
+            if apt-cache show "$pkg" >/dev/null 2>&1; then
+                install="$install $pkg"
             else
-                missing="$missing $pkg"
+                failed="$failed  $pkg: apt has no such package here$nl"
             fi
         done
-        echo "already installed: $have"
-        echo "would install:${missing:- nothing}"
-    else
-        as_root apt-get install -y --no-upgrade $install || failed="$failed  apt-get install failed, see above$nl"
+        # Word splitting is intended: one argument per package.
+        if [ -n "$install" ]; then
+            echo "installing:$install"
+            as_root apt-get install -y --no-upgrade $install || failed="$failed  apt-get install failed, see above$nl"
+        fi
     fi
     # After apt, so curl is there to fetch pixi.
     for pkg in $pinned; do
