@@ -211,12 +211,25 @@ run_installer() {
     return $status
 }
 
+# Display name for a packages.txt entry: preferred field ($1), fallback ($2),
+# or the first unless: command basename ($3).
+pkg_name() {
+    if [ "$1" != - ]; then
+        printf '%s\n' "$1"
+    elif [ "$2" != - ]; then
+        printf '%s\n' "$2"
+    else
+        set -- "${3%%,*}"
+        printf '%s\n' "${1##*/}"
+    fi
+}
+
 # Print the first environment module named like one of the arguments.
 # "module" is a shell function, so ask a login shell.
 find_module() {
     for n in "$@"; do
         found=$(bash -lc 'type module >/dev/null 2>&1 && module -t avail "$1" 2>&1' _ "$n" 2>/dev/null |
-            sed 's/(default)$//' | grep -iE "^$n(/[^ :]+)?\$" | tail -n 1) || true
+            sed 's/(default)$//' | grep -iE "^$n(/[^ /:]+)?\$" | tail -n 1) || true
         if [ -n "$found" ]; then
             echo "$found"
             return 0
@@ -253,9 +266,7 @@ if [ "$mode" = apt ]; then
     install=
     while read -r apt pixi cmds mods url vars args tty; do
         if [ "$apt" = - ]; then
-            name=${cmds%%,*}
-            name=${name##*/}
-            [ "$name" != - ] || name=$apt
+            name=$(pkg_name "$apt" - "$cmds")
             if [ "$url" = - ] && [ "$pixi" != - ]; then
                 pinned="$pinned$pixi$nl"
             elif [ "$url" = - ]; then
@@ -311,8 +322,7 @@ LIST
 else
     ensure_pixi
     while read -r apt pixi cmds mods url vars args tty <&3; do
-        name=$pixi
-        [ "$pixi" != - ] || name=$apt
+        name=$(pkg_name "$pixi" "$apt" "$cmds")
         case $pixi in
             *=*)
                 if pinned_present "$pixi"; then echo "present: $pixi"; else pixi_install "$pixi"; fi
@@ -333,9 +343,6 @@ else
             fi
         fi
         if [ "$pixi" = - ] && [ "$url" != - ]; then
-            name=${cmds%%,*}
-            name=${name##*/}
-            [ "$name" != - ] || name=$apt
             installers="$installers$name $url $vars $args $tty$nl"
         elif [ "$pixi" = - ]; then
             skipped="$skipped  $apt: apt only, not installed with pixi$nl"

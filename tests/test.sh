@@ -137,6 +137,31 @@ grep -qx "args: --x $t/home/y" "$t/first" || fail "installer arguments"
 grep -qx 'local script ran' "$t/first" || fail "local script did not run"
 grep -qx 'present: bin' "$t/second" || fail "path in unless: not honored"
 
+echo "== pixi mode names curl tools and ignores nested module paths"
+mkdir -p "$t/mod/bin" "$t/mod/px/bin"
+cp install.sh "$t/mod/"
+cat >"$t/mod/packages.txt" <<'EOF'
+faketool apt:- pixi:- curl:https://example.invalid/i.sh
+openmpi-bin pixi:- unless:nonexistent_mpirun_cmd module:openmpi,mpich
+EOF
+printf '#!/bin/sh\nexit 0\n' >"$t/mod/bin/faketool"
+printf '#!/bin/sh\nexit 0\n' >"$t/mod/px/bin/pixi"
+cat >"$t/mod/bin/bash" <<'STUB'
+#!/bin/sh
+cat <<'OUT'
+/sw/lmod/gcc/11.4.0:
+openmpi/5.0.5-x2kvx5l
+/sw/lmod:
+gcc/11.4.0/openmpi/5.0.5-x2kvx5l
+openmpi/5.0.5-x2kvx5l/gcc/11.4.0/py-ppi-jarvis-cd/main-puystwh
+OUT
+STUB
+chmod +x "$t"/mod/bin/* "$t/mod/px/bin/pixi"
+env -i HOME="$t/mod" PIXI_HOME="$t/mod/px" PATH="$t/mod/bin:/usr/bin:/bin" "$t/mod/install.sh" --pixi --dry-run >"$t/mod/out" || fail "pixi module dry run"
+grep -qx 'present: faketool' "$t/mod/out" || fail "pixi curl tool name"
+grep -qF 'module load openmpi/5.0.5-x2kvx5l   # openmpi-bin' "$t/mod/out" || fail "top-level module not matched"
+if grep -q 'py-ppi-jarvis-cd' "$t/mod/out"; then fail "nested hierarchical module matched"; fi
+
 echo "== nvim config loads"
 if have nvim; then
     mkdir -p "$t/vim/config"
@@ -165,6 +190,10 @@ if have chezmoi && have zsh; then
     git config --file "$t/dot/.gitconfig" --list >/dev/null || fail "git config"
     env -i HOME="$t/dot" PATH="$PATH" TERM=dumb zsh -ic "bindkey '^[[1;5D'; bindkey '^[[1;5C'" >"$t/keys" 2>/dev/null
     grep -q ' backward-word$' "$t/keys" && grep -q ' forward-word$' "$t/keys" || fail "Ctrl-arrow bindings"
+    mkdir -p "$t/lmod/init"
+    printf 'module() { echo "mod:$*"; }\n' >"$t/lmod/init/zsh"
+    mod_out=$(env -i HOME="$t/dot" PATH="$PATH" LMOD_PKG="$t/lmod" TERM=dumb zsh -ic "module avail" 2>/dev/null)
+    [ "$mod_out" = "mod:avail" ] || fail "zsh lmod init: $mod_out"
 fi
 
 echo "== tmux config loads"

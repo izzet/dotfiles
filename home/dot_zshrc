@@ -87,5 +87,23 @@ for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
 done
 unset plugin file
 
+# Environment modules / Lmod (clusters often only initialize modules for bash)
+if ! (( $+functions[module] )); then
+  for _mod_init in \
+      "${LMOD_PKG:+$LMOD_PKG/init/zsh}" \
+      "${MODULESHOME:+$MODULESHOME/init/zsh}" \
+      /etc/profile.d/z00_lmod.sh \
+      /etc/profile.d/lmod.sh \
+      /etc/profile.d/modules.sh \
+      /usr/share/lmod/lmod/init/zsh \
+      /usr/share/Modules/init/zsh; do
+    if [[ -n $_mod_init && -r $_mod_init ]]; then
+      source "$_mod_init"
+      (( $+functions[module] )) && break
+    fi
+  done
+  unset _mod_init
+fi
+
 # Machine-specific settings (not tracked)
 [[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
