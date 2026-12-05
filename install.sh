@@ -235,7 +235,7 @@ fi
 echo "Installing with $mode${tags:+ (tags: $tags)}"
 
 # So tools installed earlier are found even if the shell does not list these.
-PATH="$PATH:$HOME/.local/bin:$HOME/.cargo/bin:${PIXI_HOME:-$HOME/.pixi}/bin"
+PATH="$PATH:$HOME/.local/bin:$HOME/.cargo/bin:${PIXI_HOME:-$HOME/.pixi}/bin:$HOME/.opencode/bin"
 # fnm's default Node goes first, so installers that need it find it.
 PATH="${FNM_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/fnm}/aliases/default/bin:$PATH"
 export PATH

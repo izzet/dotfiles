@@ -18,7 +18,8 @@ Then install the tools:
 otherwise. Both read `packages.txt`.
 
     install.sh                      # untagged packages only
-    install.sh --tags=hpc,perf      # plus these groups (python, hpc, perf, node, agents, dev, all)
+    install.sh --tags=hpc,perf      # plus these groups (python, hpc, perf, node, agents,
+                                    # agents-extra, dev, all)
     install.sh --dry-run            # preview
 
 Set `DOTFILES_TAGS` to avoid repeating the tags on a machine. With pixi,
@@ -29,7 +30,8 @@ Running it again only installs what is missing; it does not upgrade. A package
 that apt or pixi lacks can name a `curl:` installer and `env:` variables for it
 (see the top of `packages.txt`). Update those tools with their own commands.
 
-`agents` also installs fnm and the latest Node.js LTS.
+`agents` is claude, codex, agy and herdr. `agents-extra` is pi and opencode,
+plus fnm and Node.js for pi. Each also has its own tag, such as `--tags=claude`.
 
 Agent installers may edit shell files, so run `chezmoi status` after installing
 them. Sign in to each agent separately; credentials are not tracked.

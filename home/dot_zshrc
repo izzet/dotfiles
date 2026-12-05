@@ -2,7 +2,7 @@
 [[ -f ~/.zshrc.env.local ]] && source ~/.zshrc.env.local
 
 # Environment
-export PATH="$HOME/.local/bin:$HOME/.cargo/bin:${PIXI_HOME:-$HOME/.pixi}/bin:$PATH"
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:${PIXI_HOME:-$HOME/.pixi}/bin:$HOME/.opencode/bin:$PATH"
 
 (( $+commands[nvim] )) && export EDITOR=nvim VISUAL=nvim
 
