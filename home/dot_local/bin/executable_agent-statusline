@@ -1,0 +1,299 @@
+#!/usr/bin/env bash
+# Unified statusline renderer for Claude Code and Antigravity CLI (agy).
+# Pure bash + awk (no python3 or jq required).
+set -euo pipefail
+
+use_color=1
+[[ -n "${NO_COLOR+x}" ]] && use_color=0
+
+input=$(cat)
+
+# Parse JSON payload via awk and emit tab-separated fields:
+#   model, effort, cycle_mode, cwd, vcs_branch, vcs_dirty, worktree_branch,
+#   ctx_pct, fh_pct, sd_pct, added, removed, cost, sandbox, sub_count, task_count
+parsed=$(printf '%s' "$input" | awk '
+function next_tok(    c, s, esc) {
+  while (pos <= len) {
+    c = substr(buf, pos, 1)
+    if (c ~ /[[:space:]]/) { pos++; continue }
+    if (c == "{" || c == "}" || c == "[" || c == "]" || c == ":" || c == ",") {
+      pos++; return c
+    }
+    if (c == "\"") {
+      pos++; s = ""; esc = 0
+      while (pos <= len) {
+        c = substr(buf, pos, 1); pos++
+        if (esc) {
+          if (c == "n") s = s "\n"
+          else if (c == "t") s = s "\t"
+          else s = s c
+          esc = 0
+        } else if (c == "\\") {
+          esc = 1
+        } else if (c == "\"") {
+          return "S:" s
+        } else {
+          s = s c
+        }
+      }
+      return "S:" s
+    }
+    s = ""
+    while (pos <= len) {
+      c = substr(buf, pos, 1)
+      if (c ~ /[[:space:]{}\[\]:,]/) break
+      s = s c; pos++
+    }
+    return "B:" s
+  }
+  return ""
+}
+
+function parse_val(path,    t, key, count) {
+  t = next_tok()
+  if (t == "{") {
+    while (1) {
+      t = next_tok()
+      if (t == "" || t == "}") break
+      if (t == ",") continue
+      if (substr(t, 1, 2) == "S:") {
+        key = substr(t, 3)
+        next_tok() # ":"
+        parse_val(path == "" ? key : path "." key)
+      }
+    }
+  } else if (t == "[") {
+    count = 0
+    while (1) {
+      t = next_tok()
+      if (t == "" || t == "]") break
+      if (t == ",") continue
+      count++
+      # step back 1 token if it was a nested container or value
+      if (t == "{") {
+        # consume nested object
+        while (1) {
+          t = next_tok()
+          if (t == "" || t == "}") break
+          if (t == ",") continue
+          if (substr(t, 1, 2) == "S:") { next_tok(); parse_val("") }
+        }
+      } else if (t == "[") {
+        # consume nested array
+        d = 1
+        while (d > 0) {
+          t = next_tok()
+          if (t == "") break
+          if (t == "[") d++
+          else if (t == "]") d--
+        }
+      }
+    }
+    if (path == "subagents") vals["sub_count"] = count
+  } else if (substr(t, 1, 2) == "S:") {
+    vals[path] = substr(t, 3)
+  } else if (substr(t, 1, 2) == "B:") {
+    if (t != "B:null") vals[path] = substr(t, 3)
+  }
+}
+
+function round_int(x) {
+  if (x == "" || x !~ /^-?[0-9]+(\.[0-9]+)?$/) return ""
+  return int(x + 0.5)
+}
+
+BEGIN { buf = "" }
+{ buf = buf (NR > 1 ? "\n" : "") $0 }
+END {
+  len = length(buf); pos = 1
+  parse_val("")
+
+  model = (vals["model.display_name"] != "" ? vals["model.display_name"] : (vals["model.id"] != "" ? vals["model.id"] : vals["model"]))
+  effort = vals["model.effort"]
+  cycle_mode = vals["cycle_mode"]
+  cwd = vals["workspace.current_dir"]
+  vcs_branch = vals["vcs.branch"]
+  vcs_dirty = vals["vcs.dirty"]
+  worktree_branch = vals["worktree.branch"]
+  ctx_pct = round_int(vals["context_window.used_percentage"])
+
+  fh_pct = round_int(vals["rate_limits.five_hour.used_percentage"])
+  sd_pct = round_int(vals["rate_limits.seven_day.used_percentage"])
+
+  # Agy quota buckets: quota.<bucket_id>.remaining_fraction
+  for (k in vals) {
+    if (k ~ /^quota\.[^.]+\.remaining_fraction$/) {
+      bid = k
+      sub(/^quota\./, "", bid)
+      sub(/\.remaining_fraction$/, "", bid)
+      if (vals["quota." bid ".disabled"] == "true") continue
+      rem = vals[k] + 0
+      used = int((1.0 - rem) * 100 + 0.5)
+      if (used < 0) used = 0
+      if (used > 100) used = 100
+      lbid = tolower(bid)
+      if (fh_pct == "" && (lbid ~ /(5h|five|5_hour|5-hour)/)) fh_pct = used
+      else if (sd_pct == "" && (lbid ~ /(week|7d)/)) sd_pct = used
+    }
+  }
+
+  added = (vals["cost.total_lines_added"] != "" ? vals["cost.total_lines_added"] : 0)
+  removed = (vals["cost.total_lines_removed"] != "" ? vals["cost.total_lines_removed"] : 0)
+  cost = (vals["cost.total_cost_usd"] != "" ? vals["cost.total_cost_usd"] : vals["cost.total_usd"])
+  sandbox = vals["sandbox.enabled"]
+  sub_count = (vals["sub_count"] != "" ? vals["sub_count"] : 0)
+  task_count = (vals["task_count"] != "" ? vals["task_count"] : 0)
+
+  printf "%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\n", \
+    model, effort, cycle_mode, cwd, vcs_branch, vcs_dirty, worktree_branch, \
+    ctx_pct, fh_pct, sd_pct, added, removed, cost, sandbox, sub_count, task_count
+}
+')
+
+IFS=$'\x1f' read -r model effort cycle_mode cwd vcs_branch vcs_dirty worktree_branch \
+  ctx_pct fh_pct sd_pct added removed cost sandbox sub_count task_count <<<"$parsed"
+
+color() {
+  local code="$1" text="$2"
+  if [[ -z "$text" ]]; then
+    return
+  fi
+  if ((use_color)); then
+    printf '\033[%sm%s\033[0m' "$code" "$text"
+  else
+    printf '%s' "$text"
+  fi
+}
+
+shorten_path() {
+  local path="$1"
+  [[ -z "$path" ]] && return
+  if [[ "$path" == "$HOME" ]]; then
+    printf '~'
+    return
+  fi
+  local prefix="" rest="$path"
+  if [[ "$path" == "$HOME/"* ]]; then
+    # shellcheck disable=SC2088
+    prefix="~/"
+    rest="${path#"$HOME/"}"
+  elif [[ "$path" == /* ]]; then
+    prefix="/"
+    rest="${path#/}"
+  fi
+
+  local IFS='/'
+  read -ra segs <<<"$rest"
+  local n=${#segs[@]}
+  if ((n == 0)); then
+    printf '%s' "${prefix:-/}"
+    return
+  fi
+
+  local out="" i seg
+  for ((i = 0; i < n - 1; i++)); do
+    seg="${segs[i]}"
+    [[ -z "$seg" ]] && continue
+    if [[ "$seg" == .* && ${#seg} -gt 1 ]]; then
+      out+="${seg:0:2}/"
+    else
+      out+="${seg:0:1}/"
+    fi
+  done
+  out+="${segs[n - 1]}"
+  printf '%s%s' "$prefix" "$out"
+}
+
+parts=()
+
+# 1. Model (base) + cycle_mode (Agy)
+[[ -z "$model" ]] && model="agent"
+if [[ -n "$effort" ]]; then
+  low_model="${model,,}"
+  low_effort="${effort,,}"
+  if [[ "$low_model" != *"$low_effort"* ]]; then
+    model="$model ($effort)"
+  fi
+fi
+parts+=("$(color '1;36' "$model")")
+
+if [[ -n "$cycle_mode" ]]; then
+  mode_color="36"
+  [[ "$cycle_mode" == "auto" ]] && mode_color="33"
+  [[ "$cycle_mode" == "plan" ]] && mode_color="35"
+  parts+=("$(color "$mode_color" "$cycle_mode")")
+fi
+
+# 2. Directory (fish-style)
+[[ -z "$cwd" ]] && cwd="$PWD"
+parts+=("$(color '34' "$(shorten_path "$cwd")")")
+
+# 3. Git branch + dirty + diff stats
+branch="${vcs_branch:-$worktree_branch}"
+dirty=0
+[[ "$vcs_dirty" == "true" ]] && dirty=1
+
+if [[ -z "$branch" && -d "$cwd" ]]; then
+  if branch=$(git -C "$cwd" symbolic-ref --short HEAD 2>/dev/null || git -C "$cwd" rev-parse --short HEAD 2>/dev/null); then
+    if [[ -n "$(git -C "$cwd" status --porcelain -uno 2>/dev/null)" ]]; then
+      dirty=1
+    fi
+  else
+    branch=""
+  fi
+fi
+
+if [[ -n "$branch" ]]; then
+  if ((dirty)); then
+    parts+=("$(color '33' "${branch}*")")
+  else
+    parts+=("$(color '32' "$branch")")
+  fi
+fi
+
+if (( ${added:-0} > 0 || ${removed:-0} > 0 )); then
+  parts+=("$(color '90' "+${added}/-${removed}")")
+fi
+
+# 4. Context usage %
+if [[ -n "$ctx_pct" ]]; then
+  ctx_color="32"
+  ((ctx_pct >= 85)) && ctx_color="31" || { ((ctx_pct >= 60)) && ctx_color="33"; }
+  parts+=("$(color "$ctx_color" "ctx ${ctx_pct}%")")
+fi
+
+# 5. Quota limits (5h & 7d)
+for pair in "5h:$fh_pct" "7d:$sd_pct"; do
+  lbl="${pair%%:*}"
+  val="${pair#*:}"
+  if [[ -n "$val" ]]; then
+    win_color="90"
+    ((val >= 85)) && win_color="31" || { ((val >= 60)) && win_color="33"; }
+    parts+=("$(color "$win_color" "${lbl} ${val}%")")
+  fi
+done
+
+# 6. Agy extras
+if [[ "$sandbox" == "true" ]]; then
+  parts+=("$(color '33' "sandbox")")
+fi
+if (( ${sub_count:-0} > 0 )); then
+  parts+=("$(color '90' "${sub_count} sub")")
+fi
+if (( ${task_count:-0} > 0 )); then
+  parts+=("$(color '90' "${task_count} tasks")")
+fi
+
+# 7. Session cost (last)
+if [[ -n "$cost" ]] && awk -v c="$cost" 'BEGIN { exit !(c + 0 > 0) }'; then
+  formatted_cost=$(awk -v c="$cost" 'BEGIN { printf "$%.2f", c + 0 }')
+  parts+=("$(color '35' "$formatted_cost")")
+fi
+
+sep=$(color '90' ' · ')
+out=""
+for i in "${!parts[@]}"; do
+  ((i > 0)) && out+="$sep"
+  out+="${parts[i]}"
+done
+printf '%s\n' "$out"
