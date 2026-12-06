@@ -76,7 +76,7 @@ strace                                                          tag:perf
 hyperfine                                                       tag:perf
 sysstat                  unless:iostat                             tag:perf
 fio                                                             tag:perf
-iperf3                   pixi:iperf                             tag:perf
+iperf3                   pixi:iperf         unless:iperf3       module:iperf3,iperf tag:perf
 
 # --- node ---
 # fnm manages Node.js versions. These stay above pi, which needs Node.
