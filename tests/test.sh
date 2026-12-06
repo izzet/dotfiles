@@ -183,6 +183,15 @@ env -i HOME="$t/zshplug" PIXI_HOME="$t/zshplug/px" PATH="/usr/bin:/bin" "$t/zshp
 grep -qx 'present: zsh-autosuggestions' "$t/zshplug/out" || fail "pixi zsh plugin not detected"
 if grep -q 'pixi global install' "$t/zshplug/out"; then fail "pixi zsh plugin reinstalled"; fi
 
+echo "== iperf3 installed via pixi iperf is detected as present"
+mkdir -p "$t/iperf/px/bin"
+printf '#!/bin/sh\nexit 0\n' >"$t/iperf/px/bin/pixi"
+printf '#!/bin/sh\nexit 0\n' >"$t/iperf/px/bin/iperf3"
+chmod +x "$t/iperf/px/bin/pixi" "$t/iperf/px/bin/iperf3"
+env -i HOME="$t/iperf" PIXI_HOME="$t/iperf/px" PATH="/usr/bin:/bin" "$repo/install.sh" --pixi --dry-run --tags=perf >"$t/iperf/out" || fail "iperf dry run"
+grep -qx 'present: iperf' "$t/iperf/out" || fail "iperf3 not detected for pixi:iperf"
+if grep -q 'pixi global install iperf' "$t/iperf/out"; then fail "iperf reinstalled despite iperf3"; fi
+
 echo "== nvim config loads"
 if have nvim; then
     mkdir -p "$t/vim/config"
