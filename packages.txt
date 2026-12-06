@@ -59,6 +59,8 @@ pipx                                                            tag:python
 ipython3                 pixi:ipython       unless:ipython3,ipython tag:python
 python3-dev              pixi:-                                 tag:python
 uv                       apt:-  curl:https://astral.sh/uv/install.sh  env:UV_NO_MODIFY_PATH=1  tag:python
+ruff                     apt:-  curl:https://astral.sh/ruff/install.sh  env:RUFF_NO_MODIFY_PATH=1  tag:python
+ty                       apt:-  curl:https://astral.sh/ty/install.sh    env:TY_NO_MODIFY_PATH=1    tag:python
 
 # --- hpc ---
 # MPI is left to apt or the site's modules: a generic build can miss the
