@@ -61,6 +61,7 @@ only installs what is missing and upgrades nothing.
 | `hpc` | OpenMPI, HDF5 tools, hwloc, numactl |
 | `perf` | perf, valgrind, strace, hyperfine, sysstat, fio, iperf3 |
 | `dev` | shellcheck |
+| `cpp` | SQLite3/zlib headers, ccache, clang-format, clang-tidy, cppcheck, lld, mold, lldb, bear, doxygen |
 | `node` | fnm, Node.js, and pnpm |
 | `agents` | claude, codex, agy, herdr |
 | `agents-extra` | pi, opencode, and Node.js for pi |

@@ -192,6 +192,16 @@ env -i HOME="$t/iperf" PIXI_HOME="$t/iperf/px" PATH="/usr/bin:/bin" "$repo/insta
 grep -qx 'present: iperf' "$t/iperf/out" || fail "iperf3 not detected for pixi:iperf"
 if grep -q 'pixi global install iperf' "$t/iperf/out"; then fail "iperf reinstalled despite iperf3"; fi
 
+echo "== clang-tools binaries are detected as present for cpp tag"
+mkdir -p "$t/cpp/px/bin"
+printf '#!/bin/sh\nexit 0\n' >"$t/cpp/px/bin/pixi"
+printf '#!/bin/sh\nexit 0\n' >"$t/cpp/px/bin/clang-format"
+printf '#!/bin/sh\nexit 0\n' >"$t/cpp/px/bin/clang-tidy"
+chmod +x "$t/cpp/px/bin/pixi" "$t/cpp/px/bin/clang-format" "$t/cpp/px/bin/clang-tidy"
+env -i HOME="$t/cpp" PIXI_HOME="$t/cpp/px" PATH="/usr/bin:/bin" "$repo/install.sh" --pixi --dry-run --tags=cpp >"$t/cpp/out" || fail "cpp dry run"
+[ "$(grep -cx 'present: clang-tools' "$t/cpp/out")" = 2 ] || fail "clang-tools unless: not honored"
+if grep -q 'pixi global install clang-tools' "$t/cpp/out"; then fail "clang-tools reinstalled"; fi
+
 echo "== nvim config loads"
 if have nvim; then
     mkdir -p "$t/vim/config"

@@ -54,6 +54,19 @@ gdb
 # --- development ---
 shellcheck                                                      tag:dev
 
+# --- cpp ---
+libsqlite3-dev           pixi:-                                 tag:cpp
+zlib1g-dev               pixi:-                                 tag:cpp
+ccache                                                          tag:cpp
+clang-format             pixi:clang-tools   unless:clang-format module:clang-format,llvm,clang tag:cpp
+clang-tidy               pixi:clang-tools   unless:clang-tidy   module:clang-tidy,llvm,clang   tag:cpp
+cppcheck                                                        tag:cpp
+lld                                         module:lld,llvm,clang  tag:cpp
+mold                                                            tag:cpp
+lldb                                        module:lldb,llvm,clang tag:cpp
+bear                                                            tag:cpp
+doxygen                                                         tag:cpp
+
 # --- python ---
 pipx                                                            tag:python
 ipython3                 pixi:ipython       unless:ipython3,ipython tag:python
