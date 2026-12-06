@@ -162,6 +162,16 @@ grep -qx 'present: faketool' "$t/mod/out" || fail "pixi curl tool name"
 grep -qF 'module load openmpi/5.0.5-x2kvx5l   # openmpi-bin' "$t/mod/out" || fail "top-level module not matched"
 if grep -q 'py-ppi-jarvis-cd' "$t/mod/out"; then fail "nested hierarchical module matched"; fi
 
+echo "== pnpm under PNPM_HOME/bin is detected as present"
+mkdir -p "$t/pnpm/.local/share/pnpm/bin" "$t/pnpm/.local/bin" "$t/pnpm/.pixi/bin"
+printf '#!/bin/sh\nexit 0\n' >"$t/pnpm/.local/share/pnpm/bin/pnpm"
+printf '#!/bin/sh\nexit 0\n' >"$t/pnpm/.local/bin/fnm"
+printf '#!/bin/sh\nexit 0\n' >"$t/pnpm/.pixi/bin/pixi"
+chmod +x "$t/pnpm/.local/share/pnpm/bin/pnpm" "$t/pnpm/.local/bin/fnm" "$t/pnpm/.pixi/bin/pixi"
+env -i HOME="$t/pnpm" PIXI_HOME="$t/pnpm/.pixi" PATH="/usr/bin:/bin" "$repo/install.sh" --pixi --dry-run --tags=node >"$t/pnpm/out" || fail "pnpm dry run"
+grep -qx 'present: pnpm' "$t/pnpm/out" || fail "pnpm under PNPM_HOME/bin not detected"
+if grep -q 'get.pnpm.io' "$t/pnpm/out"; then fail "pnpm installer scheduled despite binary"; fi
+
 echo "== nvim config loads"
 if have nvim; then
     mkdir -p "$t/vim/config"
