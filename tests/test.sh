@@ -172,6 +172,17 @@ env -i HOME="$t/pnpm" PIXI_HOME="$t/pnpm/.pixi" PATH="/usr/bin:/bin" "$repo/inst
 grep -qx 'present: pnpm' "$t/pnpm/out" || fail "pnpm under PNPM_HOME/bin not detected"
 if grep -q 'get.pnpm.io' "$t/pnpm/out"; then fail "pnpm installer scheduled despite binary"; fi
 
+echo "== pixi-installed zsh plugins are detected as present"
+mkdir -p "$t/zshplug/px/bin" "$t/zshplug/px/envs/zsh-autosuggestions/share/zsh/plugins/zsh-autosuggestions"
+cp install.sh "$t/zshplug/"
+echo 'zsh-autosuggestions' >"$t/zshplug/packages.txt"
+printf '#!/bin/sh\nexit 0\n' >"$t/zshplug/px/bin/pixi"
+chmod +x "$t/zshplug/px/bin/pixi"
+touch "$t/zshplug/px/envs/zsh-autosuggestions/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"
+env -i HOME="$t/zshplug" PIXI_HOME="$t/zshplug/px" PATH="/usr/bin:/bin" "$t/zshplug/install.sh" --pixi --dry-run >"$t/zshplug/out" || fail "zsh plugin dry run"
+grep -qx 'present: zsh-autosuggestions' "$t/zshplug/out" || fail "pixi zsh plugin not detected"
+if grep -q 'pixi global install' "$t/zshplug/out"; then fail "pixi zsh plugin reinstalled"; fi
+
 echo "== nvim config loads"
 if have nvim; then
     mkdir -p "$t/vim/config"

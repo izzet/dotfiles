@@ -116,6 +116,7 @@ present() {
         case $c in */*) c=$(expand "$c") ;; esac
         command -v "$c" >/dev/null 2>&1 && return 0
         [ -f "/usr/share/$c/$c.zsh" ] && return 0
+        [ -f "${PIXI_HOME:-$HOME/.pixi}/envs/$c/share/zsh/plugins/$c/$c.zsh" ] && return 0
     done
     return 1
 }
