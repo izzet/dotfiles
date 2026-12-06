@@ -57,7 +57,7 @@ only installs what is missing and upgrades nothing.
 
 | Tag | Adds |
 |---|---|
-| `python` | pipx, IPython, uv, Python headers |
+| `python` | pipx, IPython, uv, ruff, ty, Python headers |
 | `hpc` | OpenMPI, HDF5 tools, hwloc, numactl |
 | `perf` | perf, valgrind, strace, hyperfine, sysstat, fio, iperf3 |
 | `dev` | shellcheck |
