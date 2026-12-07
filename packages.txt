@@ -31,7 +31,7 @@ zsh
 zsh-autosuggestions
 zsh-syntax-highlighting
 tmux
-neovim                   apt:-  pixi:nvim=0.12.7                   scoop:neovim
+neovim                   apt:-  pixi:nvim=0.12.7  unless:nvim      scoop:neovim
 ripgrep                  unless:rg                                 scoop:ripgrep
 fd-find                  unless:fd,fdfind                          scoop:fd
 fzf                                                                scoop:fzf
@@ -51,7 +51,7 @@ pkg-config                                                         scoop:pkg-con
 python3                  pixi:python        unless:python3         module:python    scoop:python
 python3-venv             pixi:-
 python3-pip              pixi:pip           unless:pip3
-clang                                                              module:llvm,clang scoop:llvm
+clang                                       unless:clang           module:llvm,clang scoop:llvm
 gdb                                                                scoop:gdb
 
 # --- development ---
