@@ -1,0 +1,17 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Keeps the shared herdr settings in sync and leaves everything else in the
+       live file alone, such as this machine's plugin keybindings. */ -}}
+{{- $data := dict -}}
+{{- if not (empty (trim .chezmoi.stdin)) -}}
+{{-   $data = fromToml .chezmoi.stdin -}}
+{{- end -}}
+{{- range $key, $value := fromToml (include "dot_config/herdr/config.toml") -}}
+{{-   $_ := set $data $key $value -}}
+{{- end -}}
+{{- $ui := dict -}}
+{{- if hasKey $data "ui" -}}
+{{-   $ui = index $data "ui" -}}
+{{- end -}}
+{{- $_ := set $ui "show_agent_labels_on_pane_borders" false -}}
+{{- $_ := set $data "ui" $ui -}}
+{{- toToml $data -}}
