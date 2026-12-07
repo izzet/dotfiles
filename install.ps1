@@ -65,6 +65,7 @@ function Parse-Packages([string]$Path) {
             Tag    = ''
             Env    = '-'
             Args   = '-'
+            Tty    = '-'
         }
         for ($j = 1; $j -lt $parts.Count; $j++) {
             $field = $parts[$j]
@@ -81,7 +82,8 @@ function Parse-Packages([string]$Path) {
                         $entry.Env = $v
                     }
                     'args'   { $entry.Args = $v }
-                    { $_ -in 'apt', 'pixi', 'module', 'curl', 'script', 'tty' } { }
+                    'tty'    { $entry.Tty = $v }
+                    { $_ -in 'apt', 'pixi', 'module', 'curl', 'script' } { }
                     default  { throw "packages.txt: bad field '$field' for $name" }
                 }
             } else {
@@ -214,7 +216,7 @@ function Invoke-ScoopInstall([string]$Pkg, [System.Collections.Generic.List[stri
     }
 }
 
-function Invoke-PsInstaller([string]$Name, [string]$Url, [string]$Vars, [string]$InstArgs, [System.Collections.Generic.List[string]]$Failed) {
+function Invoke-PsInstaller([string]$Name, [string]$Url, [string]$Vars, [string]$InstArgs, [string]$Tty, [System.Collections.Generic.List[string]]$Failed) {
     if ($dryRun) {
         $note = ''
         if ($Vars -ne '-') { $note += " with $(Expand-Home $Vars)" }
@@ -261,7 +263,12 @@ function Invoke-PsInstaller([string]$Name, [string]$Url, [string]$Vars, [string]
             if (-not $psCmd) { $psCmd = Get-Command powershell -ErrorAction SilentlyContinue }
             $psExe = if ($psCmd) { $psCmd.Source } else { Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe' }
             $global:LASTEXITCODE = 0
-            & $psExe -NoProfile -ExecutionPolicy Bypass -File $scriptPath @argList
+            if ($Tty -eq 'no') {
+                # Redirected stdin, so the installer cannot prompt and takes its defaults.
+                '' | & $psExe -NoProfile -ExecutionPolicy Bypass -File $scriptPath @argList
+            } else {
+                & $psExe -NoProfile -ExecutionPolicy Bypass -File $scriptPath @argList
+            }
             if ($LASTEXITCODE -ne 0) {
                 $Failed.Add("  $Name`: installer failed (exit $LASTEXITCODE)")
             }
@@ -316,7 +323,9 @@ foreach ($row in $allRows) {
 Refresh-SessionPath
 
 foreach ($row in $installers) {
-    Invoke-PsInstaller $row.Name $row.Ps $row.Env $row.Args $failed
+    Invoke-PsInstaller $row.Name $row.Ps $row.Env $row.Args $row.Tty $failed
+    # Later installers need what this one put on PATH (pi needs node).
+    Refresh-SessionPath
 }
 
 if ($failed.Count -gt 0) {

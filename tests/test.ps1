@@ -211,12 +211,18 @@ Set-Content -Path $OutPath -Value 'ok'
 '@ | Set-Content -Path (Join-Path $mockRepo 'local.ps1') -Encoding UTF8
 
     @'
+Write-Output "quiet installer: stdin redirected=$([Console]::IsInputRedirected)"
+Set-Content -Path $args[0] -Value 'ok'
+'@ | Set-Content -Path (Join-Path $mockRepo 'quiet.ps1') -Encoding UTF8
+
+    @'
 heretool   scoop:heretool
 missing    scoop:missingtool       unless:missingtool
 bucketed   scoop:extras/bucketpkg  unless:bucketpkg
 shareda    scoop:sharedpkg         unless:shareda
 sharedb    scoop:sharedpkg         unless:sharedb
 faketool   ps:local.ps1            env:A=1  args:--x,$HOME\done.txt  unless:$HOME\done.txt
+quiettool  ps:quiet.ps1            args:$HOME\quiet.txt  tty:no  unless:$HOME\quiet.txt
 '@ | Set-Content -Path (Join-Path $mockRepo 'packages.txt') -Encoding UTF8
 
     $savedPath = $env:PATH
@@ -245,7 +251,8 @@ faketool   ps:local.ps1            env:A=1  args:--x,$HOME\done.txt  unless:$HOM
             Fail "shared scoop package was not deduplicated in live run: $firstOut"
         }
         if ($firstOut -notmatch 'installer ran: A=1 flag=--x') { Fail "ps installer did not run: $firstOut" }
-        if ($secondOut -notmatch 'present: missing' -or $secondOut -notmatch 'present: bucketed' -or $secondOut -notmatch 'present: faketool') {
+        if ($firstOut -notmatch 'quiet installer: stdin redirected=True') { Fail "tty:no installer could still prompt: $firstOut" }
+        if ($secondOut -notmatch 'present: missing' -or $secondOut -notmatch 'present: bucketed' -or $secondOut -notmatch 'present: faketool' -or $secondOut -notmatch 'present: quiettool') {
             Fail "second run did not skip installed tools: $secondOut"
         }
         if ($secondOut -match 'fake scoop install') { Fail "second run reinstalled scoop tool: $secondOut" }
