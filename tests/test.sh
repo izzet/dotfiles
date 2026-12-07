@@ -19,10 +19,10 @@ have() {
 echo "== syntax"
 sh -n install.sh
 sh -n tests/test.sh
-bash -n installers/node.sh \
+bash -n installers/node.sh tests/statusline-cases.sh \
     home/dot_local/bin/executable_agent-statusline
 if have shellcheck; then
-    shellcheck --severity=warning install.sh tests/test.sh installers/*.sh \
+    shellcheck --severity=warning install.sh tests/test.sh tests/statusline-cases.sh installers/*.sh \
         home/dot_local/bin/executable_agent-statusline
 fi
 
@@ -343,6 +343,14 @@ EOF
     grep -q '"permissions"' "$t/dot2/.codex/config.toml" || fail "codex permissions missing"
     diff_out=$(env -i HOME="$t/dot2" PATH="$PATH" chezmoi diff --source "$repo")
     [ -z "$diff_out" ] || { printf '%s\n' "$diff_out" >&2; fail "chezmoi modify not idempotent"; }
+fi
+
+# Windows checks the same golden file (tests/test.ps1), so Claude Code and
+# Antigravity show the same status line on every platform.
+echo "== agent statusline output matches tests/statusline.golden"
+if have git; then
+    bash "$repo/tests/statusline-cases.sh" "$repo/home/dot_local/bin/executable_agent-statusline" "$t/statusline" posix >"$t/statusline.out" 2>&1
+    diff -u "$repo/tests/statusline.golden" "$t/statusline.out" >&2 || fail "statusline output differs from tests/statusline.golden"
 fi
 
 # Needs current apt lists, so only on request.

@@ -520,6 +520,30 @@ trust_level = "trusted"
             $env:HOME = $savedHome
             $env:CLAUDE_CODE_EFFORT_LEVEL = $savedEffort
         }
+
+        # Claude, Antigravity and every platform must render the same status line:
+        # test.sh checks the same golden file on Linux. The fixture lives outside
+        # %TEMP% because MSYS shows that as /tmp, which changes a $PWD fallback.
+        Write-Output '== agent-statusline output matches tests/statusline.golden'
+        $golden = ((Get-Content (Join-Path $repo 'tests\statusline.golden') -Raw) -replace "`r`n", "`n").TrimEnd()
+        $runner = (Join-Path $repo 'tests\statusline-cases.sh').Replace('\', '/')
+        $caseWork = Join-Path $env:USERPROFILE ".dotfiles-statusline-test-$([guid]::NewGuid().ToString('N'))"
+        try {
+            foreach ($variant in @(
+                @{ Mode = 'winbash'; Launcher = '' },
+                @{ Mode = 'wincmd'; Launcher = $cmdWrap.Replace('\', '/') }
+            )) {
+                $global:LASTEXITCODE = 0
+                $actual = ((& $gitBash $runner (Join-Path $slDir 'agent-statusline').Replace('\', '/') $caseWork.Replace('\', '/') $variant.Mode $variant.Launcher 2>&1 | Out-String) -replace "`r`n", "`n").TrimEnd()
+                if ($actual -ne $golden) {
+                    $actualFile = Join-Path $tempRoot "statusline-$($variant.Mode).out"
+                    Set-Content -Path $actualFile -Value $actual -Encoding ASCII
+                    Fail "statusline output ($($variant.Mode)) differs from tests/statusline.golden; compare with $actualFile"
+                }
+            }
+        } finally {
+            if (Test-Path $caseWork) { Remove-Item -LiteralPath $caseWork -Recurse -Force -ErrorAction SilentlyContinue }
+        }
     } elseif ($env:CI -eq 'true') {
         Fail 'Git Bash is required in CI'
     } else {
