@@ -119,6 +119,53 @@ switch ($sub) {
         $env:DOTFILES_NO_PATH_UPDATE = $savedNoPath
     }
 
+    Write-Output '== latex tools already installed are detected as present'
+    Assert-PowerShellSyntax @('installers/miktex.ps1', 'tests/latex.ps1')
+    $latexBin = Join-Path $tempRoot 'latex-bin'
+    $latexHome = Join-Path $tempRoot 'latex-home'
+    New-Item -ItemType Directory -Path $latexBin, $latexHome | Out-Null
+    '@echo off' + "`r`n" + 'exit /b 0' | Set-Content -Path (Join-Path $latexBin 'pdflatex.cmd') -Encoding ASCII
+    $savedPath = $env:PATH
+    $savedHome = $env:HOME
+    $savedUserProfile = $env:USERPROFILE
+    $savedIsolated = $env:DOTFILES_TEST_ISOLATED
+    try {
+        $env:HOME = $latexHome
+        $env:USERPROFILE = $latexHome
+        $env:DOTFILES_TEST_ISOLATED = '1'
+        $env:PATH = "$latexBin;$env:SystemRoot\System32;$env:SystemRoot"
+        $latexOut = (& $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'install.ps1') --dry-run --tags=latex) -join "`n"
+        if ($LASTEXITCODE -ne 0) { Fail 'latex dry run failed' }
+        # An existing MiKTeX is kept, but its latexmk needs Perl, which scoop supplies.
+        foreach ($want in 'present: texlive-latex-recommended', 'would run: scoop install perl') {
+            if ($latexOut -notmatch [regex]::Escape($want)) { Fail "missing '$want' in: $latexOut" }
+        }
+        if ($latexOut -match 'would run: scoop install miktex') { Fail "reinstalled an existing MiKTeX: $latexOut" }
+    } finally {
+        $env:PATH = $savedPath
+        $env:HOME = $savedHome
+        $env:USERPROFILE = $savedUserProfile
+        $env:DOTFILES_TEST_ISOLATED = $savedIsolated
+    }
+    Write-Output '== miktex.ps1 turns on installing missing packages'
+    $mikBin = Join-Path $tempRoot 'miktex-bin'
+    $mikArgs = Join-Path $tempRoot 'miktex-args.txt'
+    New-Item -ItemType Directory -Path $mikBin | Out-Null
+    # The space keeps the trailing 1 of the argument from reading as a "1>" redirect.
+    '@echo off' + "`r`n" + 'echo %* > "%MOCK_ARGS%"' + "`r`n" + 'exit /b 0' | Set-Content -Path (Join-Path $mikBin 'initexmf.cmd') -Encoding ASCII
+    $savedPath = $env:PATH
+    try {
+        $env:MOCK_ARGS = $mikArgs
+        $env:PATH = "$mikBin;$env:PATH"
+        & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'installers\miktex.ps1') *> $null
+        if ($LASTEXITCODE -ne 0) { Fail "miktex.ps1 failed (exit $LASTEXITCODE)" }
+        $seen = (Get-Content $mikArgs -Raw).Trim()
+        if ($seen -ne '--set-config-value=[MPM]AutoInstall=1') { Fail "initexmf got: $seen" }
+    } finally {
+        $env:PATH = $savedPath
+        $env:MOCK_ARGS = $null
+    }
+
     Write-Output '== install.ps1 installs missing scoop packages, buckets, and ps: once'
     $mockRepo = Join-Path $tempRoot 'mock-repo'
     $mockBin = Join-Path $tempRoot 'mock-bin'
@@ -148,6 +195,8 @@ if ($pkg -eq 'missingtool') {
 } elseif ($pkg -eq 'sharedpkg') {
     New-Item -ItemType File -Force (Join-Path $env:MOCK_BIN 'shareda.cmd') | Out-Null
     New-Item -ItemType File -Force (Join-Path $env:MOCK_BIN 'sharedb.cmd') | Out-Null
+} elseif ($pkg -eq 'setuppkg') {
+    New-Item -ItemType File -Force (Join-Path $env:MOCK_BIN 'setuptool.cmd') | Out-Null
 }
 '@ | Set-Content -Path (Join-Path $mockBin '_scoop.ps1') -Encoding UTF8
     '@echo off' + "`r`n" + "`"$psExe`" -NoProfile -ExecutionPolicy Bypass -File `"%~dp0_scoop.ps1`" %*" |
@@ -168,6 +217,12 @@ Write-Output "quiet installer: stdin redirected=$([Console]::IsInputRedirected)"
 Set-Content -Path $args[0] -Value 'ok'
 '@ | Set-Content -Path (Join-Path $mockRepo 'quiet.ps1') -Encoding UTF8
 
+    # Appends, so a second run would show up as a second line.
+    @'
+$seen = [bool](Get-Command setuptool -ErrorAction SilentlyContinue)
+Add-Content -Path $args[0] -Value "setup ran, scoop package present=$seen"
+'@ | Set-Content -Path (Join-Path $mockRepo 'setup.ps1') -Encoding UTF8
+
     @'
 heretool   scoop:heretool
 missing    scoop:missingtool       unless:missingtool
@@ -176,6 +231,7 @@ shareda    scoop:sharedpkg         unless:shareda
 sharedb    scoop:sharedpkg         unless:sharedb
 faketool   ps:local.ps1            env:A=1  args:--x,$HOME\done.txt  unless:$HOME\done.txt
 quiettool  ps:quiet.ps1            args:$HOME\quiet.txt  tty:no  unless:$HOME\quiet.txt
+setup      scoop:setuppkg  ps:setup.ps1  args:$HOME\setup.txt  unless:setuptool
 '@ | Set-Content -Path (Join-Path $mockRepo 'packages.txt') -Encoding UTF8
 
     $savedPath = $env:PATH
@@ -209,6 +265,11 @@ quiettool  ps:quiet.ps1            args:$HOME\quiet.txt  tty:no  unless:$HOME\qu
             Fail "second run did not skip installed tools: $secondOut"
         }
         if ($secondOut -match 'fake scoop install') { Fail "second run reinstalled scoop tool: $secondOut" }
+
+        # A row with scoop: and ps: runs the script once, after the package is there.
+        $setupLog = @(Get-Content (Join-Path $mockHome 'setup.txt'))
+        if ($setupLog.Count -ne 1) { Fail "ps: after scoop: ran $($setupLog.Count) times: $($setupLog -join '; ')" }
+        if ($setupLog[0] -notmatch 'present=True') { Fail "ps: ran before the scoop package was installed: $($setupLog[0])" }
     } finally {
         $env:PATH = $savedPath
         $env:HOME = $savedHome
