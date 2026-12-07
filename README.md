@@ -133,7 +133,15 @@ ChromeOS that kept copies inside Linux, and removing `xclip` fixed it.
 
 ## Tests
 
-    ./tests/test.sh
+Four suites, each a `.sh` for Linux and a `.ps1` for Windows. They install
+nothing; tools that are missing are skipped locally and are an error when
+`CI=true`.
 
-Installs nothing. CI runs the same script on Debian trixie, and `.\tests\test.ps1`
-on Windows.
+    ./tests/install.sh      # install.sh and installers/, against stubbed apt, pixi and curl
+    ./tests/config.sh       # the zsh, tmux, nvim, ssh and git configs load
+    ./tests/chezmoi.sh      # what chezmoi apply writes, merges and leaves alone
+    ./tests/statusline.sh   # the agent statusline renders the same everywhere
+
+CI runs the `.sh` suites on Debian trixie and the `.ps1` ones on Windows, each as
+its own step. `tests/helpers.*` is shared setup, and `tests/statusline.golden` is
+the output both platforms must print.

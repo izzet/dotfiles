@@ -1,16 +1,24 @@
 #!/usr/bin/env bash
-# Renders agent-statusline for a fixed set of Claude Code and Antigravity
-# payloads and prints the raw result (escape codes visible). Linux, WSL and
-# Windows must all produce tests/statusline.golden byte for byte, so the three
-# agents show the same status line on every platform.
+# Checks agent-statusline, the one script Claude Code and Antigravity run, and
+# that every platform renders it identically.
 #
-#   statusline-cases.sh <agent-statusline> <workdir> <posix|winbash|wincmd> [launcher.cmd]
+#   statusline.sh                 check the script on this machine
+#   statusline.sh render <agent-statusline> <workdir> <posix|winbash|wincmd> [launcher.cmd]
+#                                 print the raw result for a fixed set of Claude
+#                                 Code and Antigravity payloads (escape codes
+#                                 visible); statusline.ps1 runs this under Git Bash
 #
-# posix: run the script with bash. winbash: the same, under Git Bash.
-# wincmd: run it through agent-statusline.cmd, as Claude Code does on Windows.
-# On Windows keep <workdir> out of %TEMP%: MSYS shows that as /tmp, which
-# changes how a $PWD fallback is shortened.
+# Linux, WSL and Windows must all print tests/statusline.golden byte for byte, so
+# the agents show the same status line everywhere. render modes: posix runs the
+# script with bash, winbash runs it under Git Bash, wincmd runs it through
+# agent-statusline.cmd as Claude Code does on Windows. On Windows keep <workdir>
+# out of %TEMP%: MSYS shows that as /tmp, which changes how a $PWD fallback is
+# shortened.
 set -u
+
+render() {
+# The body is not indented: it contains heredocs.
+set +e
 script=$1 work=$2 mode=$3 launcher=${4:-}
 unset CLAUDECODE CLAUDE_CODE_EFFORT_LEVEL NO_COLOR
 export HOME="$work/home"
@@ -97,3 +105,92 @@ case_ agy-disabled-bucket X=1 '{"model":{"display_name":"G"},"workspace":{"curre
 case_ agy-vcs-given X=1 '{"model":{"display_name":"G"},"workspace":{"current_dir":"'"$P"'"},"vcs":{"branch":"given-branch","dirty":true},"cost":{"total_usd":2}}'
 case_ empty-input X=1 ''
 case_ garbage-input X=1 'not json'
+}
+
+if [ "${1:-}" = render ]; then
+    shift
+    render "$@"
+    exit 0
+fi
+
+set -e
+# shellcheck source-path=SCRIPTDIR source=helpers.sh
+. "$(dirname "$0")/helpers.sh"
+
+echo "== syntax"
+bash -n tests/statusline.sh home/dot_local/bin/executable_agent-statusline
+if have shellcheck; then
+    shellcheck -x --severity=warning tests/statusline.sh home/dot_local/bin/executable_agent-statusline
+fi
+
+echo "== agent statusline"
+claude_out=$(NO_COLOR=1 HOME=/home/testuser "$repo/home/dot_local/bin/executable_agent-statusline" <<'EOF'
+{"model":{"display_name":"Sonnet 4.6"},"workspace":{"current_dir":"/home/testuser/projects/app"},"context_window":{"used_percentage":24.6},"rate_limits":{"five_hour":{"used_percentage":12},"seven_day":{"used_percentage":34}},"cost":{"total_cost_usd":0.145,"total_lines_added":10,"total_lines_removed":2}}
+EOF
+)
+[ "$claude_out" = "Sonnet 4.6 · ~/p/app · +10/-2 · ctx 25% · 5h 12% · 7d 34% · \$0.14" ] || fail "claude statusline: $claude_out"
+
+mkdir -p "$t/claude/.claude"
+cat >"$t/claude/.claude/settings.json" <<'EOF'
+{
+  "effortLevel": "high",
+  "modelSettings": {
+    "claude-sonnet-5": {
+      "effortLevel": "medium"
+    }
+  }
+}
+EOF
+claude_model_eff=$(NO_COLOR=1 HOME="$t/claude" "$repo/home/dot_local/bin/executable_agent-statusline" <<EOF
+{"model":{"id":"claude-sonnet-5","display_name":"Sonnet 5"},"workspace":{"current_dir":"$t/claude/proj"},"cost":{"total_cost_usd":0.1}}
+EOF
+)
+[ "$claude_model_eff" = "Sonnet 5 (medium) · ~/proj · \$0.10" ] || fail "claude modelSettings effort: $claude_model_eff"
+
+claude_def_eff=$(NO_COLOR=1 HOME="$t/claude" "$repo/home/dot_local/bin/executable_agent-statusline" <<EOF
+{"model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},"workspace":{"current_dir":"$t/claude/proj"},"cost":{"total_cost_usd":0.1}}
+EOF
+)
+[ "$claude_def_eff" = "Opus 5.5 (high) · ~/proj · \$0.10" ] || fail "claude effortLevel fallback: $claude_def_eff"
+
+claude_env_eff=$(NO_COLOR=1 HOME="$t/claude" CLAUDE_CODE_EFFORT_LEVEL=max "$repo/home/dot_local/bin/executable_agent-statusline" <<EOF
+{"model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},"workspace":{"current_dir":"$t/claude/proj"},"cost":{"total_cost_usd":0.1}}
+EOF
+)
+[ "$claude_env_eff" = "Opus 5.5 (max) · ~/proj · \$0.10" ] || fail "claude env effort: $claude_env_eff"
+
+cat >"$t/claude/transcript.jsonl" <<'EOF'
+{"type":"user","message":{"content":"<local-command-stdout>Set model to `Opus 5.5` and saved as your default for new sessions with `low` effort</local-command-stdout>"}}
+EOF
+claude_tr_eff=$(NO_COLOR=1 HOME="$t/claude" "$repo/home/dot_local/bin/executable_agent-statusline" <<EOF
+{"model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},"transcript_path":"$t/claude/transcript.jsonl","workspace":{"current_dir":"$t/claude/proj"},"cost":{"total_cost_usd":0.1}}
+EOF
+)
+[ "$claude_tr_eff" = "Opus 5.5 (low) · ~/proj · \$0.10" ] || fail "claude transcript effort: $claude_tr_eff"
+
+agy_out=$(NO_COLOR=1 HOME=/home/testuser "$repo/home/dot_local/bin/executable_agent-statusline" <<'EOF'
+{"model":{"display_name":"Gemini 4 Hydrogen","effort":"medium"},"cycle_mode":"auto","workspace":{"current_dir":"/home/testuser/projects/app"},"vcs":{"branch":"main","dirty":true},"context_window":{"used_percentage":14.2},"quota":{"gemini-5h":{"remaining_fraction":0.94},"gemini-weekly":{"remaining_fraction":0.90}},"sandbox":{"enabled":true},"subagents":[{"id":"a1"},{"id":"a2"}],"task_count":1,"cost":{"total_usd":0.4213}}
+EOF
+)
+[ "$agy_out" = "Gemini 4 Hydrogen (medium) · auto · ~/p/app · main* · ctx 14% · 5h 6% · 7d 10% · sandbox · 2 sub · 1 tasks · \$0.42" ] || fail "agy statusline: $agy_out"
+
+win_home_out=$(NO_COLOR=1 HOME=/c/Users/testuser "$repo/home/dot_local/bin/executable_agent-statusline" <<'EOF'
+{"model":{"display_name":"Sonnet 4.6"},"workspace":{"current_dir":"C:\\Users\\testuser\\projects\\app"},"cost":{"total_cost_usd":0.1}}
+EOF
+)
+[ "$win_home_out" = "Sonnet 4.6 · ~/p/app · \$0.10" ] || fail "windows home path statusline: $win_home_out"
+
+win_drive_out=$(NO_COLOR=1 HOME=/c/Users/testuser "$repo/home/dot_local/bin/executable_agent-statusline" <<'EOF'
+{"model":{"display_name":"Sonnet 4.6"},"workspace":{"current_dir":"D:\\work\\app"},"cost":{"total_cost_usd":0.1}}
+EOF
+)
+[ "$win_drive_out" = "Sonnet 4.6 · D:/w/app · \$0.10" ] || fail "windows drive path statusline: $win_drive_out"
+
+echo "== agent statusline output matches tests/statusline.golden"
+# The Windows suite (tests/statusline.ps1) compares the same golden file.
+if have git; then
+    bash "$repo/tests/statusline.sh" render "$repo/home/dot_local/bin/executable_agent-statusline" "$t/statusline" posix >"$t/statusline.out" 2>&1
+    diff -u "$repo/tests/statusline.golden" "$t/statusline.out" >&2 || fail "statusline output differs from tests/statusline.golden"
+fi
+
+echo "All statusline checks passed"

@@ -8,6 +8,8 @@ on:
 permissions:
   contents: read
 
+# Each suite is its own step and runs even if an earlier one failed, so one
+# failure does not hide the others.
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -32,8 +34,17 @@ jobs:
           test -n "$pin"
           "$PIXI_HOME/bin/pixi" global install "$pin"
           echo "$PIXI_HOME/bin" >> "$GITHUB_PATH"
-      - name: Run checks
-        run: CHECK_APT_NAMES=1 ./tests/test.sh
+      - name: Test install.sh
+        run: CHECK_APT_NAMES=1 ./tests/install.sh
+      - name: Test configs
+        if: ${{ !cancelled() }}
+        run: ./tests/config.sh
+      - name: Test chezmoi apply
+        if: ${{ !cancelled() }}
+        run: ./tests/chezmoi.sh
+      - name: Test the agent statusline
+        if: ${{ !cancelled() }}
+        run: ./tests/statusline.sh
 
   windows:
     runs-on: windows-latest
@@ -48,6 +59,18 @@ jobs:
           & ([scriptblock]::Create($installer)) -b $binDir -t v2.74.2
           Add-Content -Path $env:GITHUB_PATH -Value $binDir
       - uses: actions/checkout@v7
-      - name: Run Windows checks
+      - name: Test install.ps1
         shell: pwsh
-        run: ./tests/test.ps1
+        run: ./tests/install.ps1
+      - name: Test configs
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./tests/config.ps1
+      - name: Test chezmoi apply
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./tests/chezmoi.ps1
+      - name: Test the agent statusline
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./tests/statusline.ps1
