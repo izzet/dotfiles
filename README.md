@@ -1,8 +1,8 @@
 # dotfiles
 
 Managed with [chezmoi](https://www.chezmoi.io). Files under `home/` map to `~`.
-Written for Debian and Ubuntu (including WSL and ChromeOS Linux), and for
-clusters without root.
+Written for Debian and Ubuntu (including WSL and ChromeOS Linux), clusters
+without root, and native Windows.
 
 These are personal: `.gitconfig` carries my name and email, so change it if you
 reuse them.
@@ -39,6 +39,31 @@ Otherwise add this to the end of `~/.bashrc`:
 
     export PATH="$HOME/.pixi/bin:$PATH"
     if [[ $- == *i* ]] && command -v zsh >/dev/null; then exec zsh; fi
+
+### Windows (native)
+
+**1. Get chezmoi and the repo:**
+
+    scoop install chezmoi   # or: winget install twpayne.chezmoi
+    chezmoi init izzet
+
+**2. Preview, then apply:**
+
+    chezmoi diff
+    chezmoi apply
+
+On Windows, Linux-only files (`.zshrc`, `.tmux.conf`, `~/.config/{nvim,herdr}`)
+are skipped via `home/.chezmoiignore`. Neovim and herdr configs are applied to
+`%LOCALAPPDATA%\nvim\init.lua` and `%APPDATA%\herdr\config.toml`, and Claude /
+Antigravity CLI `statusLine` points to `%USERPROFILE%\.local\bin\agent-statusline.cmd`
+(using Git Bash).
+
+**3. Install the tools.** `install.ps1` uses `scoop` when installed, otherwise
+`winget` (force one with `--scoop` or `--winget`):
+
+    cd "$(chezmoi source-path)\.."
+    .\install.ps1 --dry-run
+    .\install.ps1
 
 ## Updating a machine
 
@@ -106,4 +131,5 @@ ChromeOS that kept copies inside Linux, and removing `xclip` fixed it.
 
     ./tests/test.sh
 
-Installs nothing. CI runs the same script on Debian trixie.
+Installs nothing. CI runs the same script on Debian trixie, and `.\tests\test.ps1`
+on Windows.

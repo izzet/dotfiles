@@ -20,16 +20,10 @@ echo "== syntax"
 sh -n install.sh
 sh -n tests/test.sh
 bash -n installers/node.sh \
-    home/dot_local/bin/executable_agent-statusline \
-    home/dot_claude/modify_settings.json \
-    home/dot_codex/modify_private_config.toml \
-    home/dot_gemini/antigravity-cli/modify_private_settings.json
+    home/dot_local/bin/executable_agent-statusline
 if have shellcheck; then
     shellcheck --severity=warning install.sh tests/test.sh installers/*.sh \
-        home/dot_local/bin/executable_agent-statusline \
-        home/dot_claude/modify_settings.json \
-        home/dot_codex/modify_private_config.toml \
-        home/dot_gemini/antigravity-cli/modify_private_settings.json
+        home/dot_local/bin/executable_agent-statusline
 fi
 
 echo "== packages.txt parses"
@@ -216,6 +210,11 @@ echo "== chezmoi apply into an empty home"
 if have chezmoi && have zsh; then
     mkdir "$t/dot"
     env -i HOME="$t/dot" PATH="$PATH" chezmoi apply --source "$repo"
+    [ ! -e "$t/dot/AppData" ] || fail "AppData created on non-Windows"
+    [ ! -e "$t/dot/.local/bin/agent-statusline.cmd" ] || fail "agent-statusline.cmd created on non-Windows"
+    [ -f "$t/dot/.claude/settings.json" ] || fail "claude settings not created in empty home"
+    [ -f "$t/dot/.gemini/antigravity-cli/settings.json" ] || fail "agy settings not created in empty home"
+    [ -f "$t/dot/.codex/config.toml" ] || fail "codex config not created in empty home"
     env -i HOME="$t/dot" PATH="$PATH" TERM=dumb zsh -ic "bindkey '^H'" 2>/dev/null |
         grep -q ' backward-kill-word$' || fail "Ctrl-Backspace binding"
     env -i HOME="$t/dot" PATH="$PATH" TERM=dumb zsh -ic true 2>"$t/err" || fail "zsh did not start"
@@ -297,6 +296,18 @@ agy_out=$(NO_COLOR=1 HOME=/home/testuser "$repo/home/dot_local/bin/executable_ag
 EOF
 )
 [ "$agy_out" = "Gemini 4 Hydrogen (medium) · auto · ~/p/app · main* · ctx 14% · 5h 6% · 7d 10% · sandbox · 2 sub · 1 tasks · \$0.42" ] || fail "agy statusline: $agy_out"
+
+win_home_out=$(NO_COLOR=1 HOME=/c/Users/testuser "$repo/home/dot_local/bin/executable_agent-statusline" <<'EOF'
+{"model":{"display_name":"Sonnet 4.6"},"workspace":{"current_dir":"C:\\Users\\testuser\\projects\\app"},"cost":{"total_cost_usd":0.1}}
+EOF
+)
+[ "$win_home_out" = "Sonnet 4.6 · ~/p/app · \$0.10" ] || fail "windows home path statusline: $win_home_out"
+
+win_drive_out=$(NO_COLOR=1 HOME=/c/Users/testuser "$repo/home/dot_local/bin/executable_agent-statusline" <<'EOF'
+{"model":{"display_name":"Sonnet 4.6"},"workspace":{"current_dir":"D:\\work\\app"},"cost":{"total_cost_usd":0.1}}
+EOF
+)
+[ "$win_drive_out" = "Sonnet 4.6 · D:/w/app · \$0.10" ] || fail "windows drive path statusline: $win_drive_out"
 
 if have chezmoi; then
     mkdir -p "$t/dot2/.claude" "$t/dot2/.codex" "$t/dot2/.gemini/antigravity-cli"

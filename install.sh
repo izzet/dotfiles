@@ -71,6 +71,7 @@ packages() {
                 script:*) url=${field#script:} ;;
                 args:*) args=${field#args:} ;;
                 tty:*) tty=${field#tty:} ;;
+                scoop:* | winget:* | ps:* | win-unless:*) ;;
                 env:*)
                     [ "$vars" = - ] || { echo "packages.txt: use one env: field for $name" >&2; exit 1; }
                     vars=${field#env:}

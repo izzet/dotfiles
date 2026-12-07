@@ -1,0 +1,9 @@
+{{ if eq .chezmoi.os "windows" -}}
+.zshrc
+.tmux.conf
+.config/nvim
+.config/herdr
+{{ else -}}
+AppData
+.local/bin/agent-statusline.cmd
+{{ end -}}
