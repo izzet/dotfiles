@@ -8,7 +8,7 @@ if (-not $env:NODE_VERSION) {
 
 $fnmEnv = & fnm env --shell powershell | Out-String
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-Invoke-Expression $fnmEnv
+if ($fnmEnv -and $fnmEnv.Trim()) { Invoke-Expression $fnmEnv }
 
 $prev = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -26,12 +26,14 @@ if ($alreadySet) {
 }
 
 # Expose fnm's default Node on User PATH for GUI apps and non-interactive tools (e.g. npx MCP servers).
-$fnmDir = if ($env:FNM_DIR) { $env:FNM_DIR } else { Join-Path $env:APPDATA 'fnm' }
-$fnmDefault = Join-Path $fnmDir 'aliases\default'
-if (Test-Path $fnmDefault) {
-    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-    $parts = if ($userPath) { @($userPath -split ';' | Where-Object { $_ }) } else { @() }
-    if ($parts -notcontains $fnmDefault) {
-        [Environment]::SetEnvironmentVariable('Path', (($parts + $fnmDefault) -join ';'), 'User')
+if ($env:DOTFILES_NO_PATH_UPDATE -ne '1') {
+    $fnmDir = if ($env:FNM_DIR) { $env:FNM_DIR } else { Join-Path $env:APPDATA 'fnm' }
+    $fnmDefault = Join-Path $fnmDir 'aliases\default'
+    if (Test-Path $fnmDefault) {
+        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+        $parts = if ($userPath) { @($userPath -split ';' | Where-Object { $_ }) } else { @() }
+        if ($parts -notcontains $fnmDefault) {
+            [Environment]::SetEnvironmentVariable('Path', (($parts + $fnmDefault) -join ';'), 'User')
+        }
     }
 }

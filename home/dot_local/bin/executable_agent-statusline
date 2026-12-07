@@ -272,9 +272,13 @@ shorten_path() {
   local raw="$1"
   [[ -z "$raw" ]] && return
   local p_slash="${raw//\\//}"
+  local home_raw="$HOME"
+  if command -v cygpath >/dev/null 2>&1; then
+    home_raw=$(cygpath -m "$HOME" 2>/dev/null || printf '%s' "$HOME")
+  fi
   local p_norm home_norm
   p_norm=$(norm_win_path "$p_slash")
-  home_norm=$(norm_win_path "$HOME")
+  home_norm=$(norm_win_path "$home_raw")
 
   if [[ "$p_norm" == "$home_norm" ]]; then
     printf '~'

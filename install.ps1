@@ -129,9 +129,11 @@ function Refresh-SessionPath {
         (Join-Path $homeDir 'scoop\shims')
     )
     $regPaths = @()
-    foreach ($scope in @('User', 'Machine')) {
-        $p = [Environment]::GetEnvironmentVariable('Path', $scope)
-        if ($p) { $regPaths += ($p -split ';') }
+    if ($env:DOTFILES_TEST_ISOLATED -ne '1') {
+        foreach ($scope in @('User', 'Machine')) {
+            $p = [Environment]::GetEnvironmentVariable('Path', $scope)
+            if ($p) { $regPaths += ($p -split ';') }
+        }
     }
     $current = @($env:PATH -split ';')
     $merged = New-Object System.Collections.Generic.List[string]
