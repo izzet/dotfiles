@@ -18,7 +18,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 
 rm -rf "$work"
 mkdir -p "$HOME/.claude" "$HOME/Projects/plain" "$HOME/Projects/with space/.hidden/deep" \
-    "$HOME/.config/some-app/x" "$HOME/Projects/ünï"
+    "$HOME/.config/some-app/x" "$HOME/Projects/ünï/日本"
 
 # name branch: a one-commit repository on that branch.
 mkrepo() {
@@ -66,7 +66,7 @@ case_() {
 D=$(pj "$HOME/Projects/demo") Y=$(pj "$HOME/Projects/dirty") U=$(pj "$HOME/Projects/uni")
 P=$(pj "$HOME/Projects/plain") T=$(pj "$HOME/t1.jsonl") H=$(pj "$HOME")
 SP=$(pj "$HOME/Projects/with space/.hidden/deep") DOT=$(pj "$HOME/.config/some-app/x")
-UD=$(pj "$HOME/Projects/ünï")
+UD=$(pj "$HOME/Projects/ünï/日本")
 OPUS='"model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"}'
 
 cd "$HOME/Projects/plain" || exit 1
@@ -84,7 +84,11 @@ case_ claude-no-color NO_COLOR=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$D"'"
 case_ claude-rate-high X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$D"'"},"rate_limits":{"five_hour":{"used_percentage":91.5},"seven_day":{"used_percentage":60}},"context_window":{"used_percentage":59.5}}'
 case_ claude-cwd-spaces-dotdir X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$SP"'"},"cost":{"total_cost_usd":0.1}}'
 case_ claude-cwd-dot-config X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$DOT"'"},"cost":{"total_cost_usd":0.1}}'
-case_ claude-cwd-unicode-dir LC_ALL=C.UTF-8 '{'"$OPUS"',"workspace":{"current_dir":"'"$UD"'"},"cost":{"total_cost_usd":0.1}}'
+# Non-ASCII directories must come out the same whatever locale the shell has:
+# the inherited one (UTF-8 in WSL, C in Git Bash and bare containers), C, UTF-8.
+case_ claude-cwd-unicode-dir-default-locale X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$UD"'"},"cost":{"total_cost_usd":0.1}}'
+case_ claude-cwd-unicode-dir-c-locale LC_ALL=C '{'"$OPUS"',"workspace":{"current_dir":"'"$UD"'"},"cost":{"total_cost_usd":0.1}}'
+case_ claude-cwd-unicode-dir-utf8-locale LC_ALL=C.UTF-8 '{'"$OPUS"',"workspace":{"current_dir":"'"$UD"'"},"cost":{"total_cost_usd":0.1}}'
 case_ claude-flag-claudecode CLAUDECODE=1 '{"model":{"display_name":"Opus 5.5"},"workspace":{"current_dir":"'"$P"'"}}'
 case_ claude-no-workspace-uses-pwd CLAUDECODE=1 '{'"$OPUS"',"cost":{"total_cost_usd":0.2}}'
 case_ agy-basic X=1 '{"model":{"display_name":"Gemini 3 Pro"},"cycle_mode":"plan","workspace":{"current_dir":"'"$D"'"},"sandbox":{"enabled":true},"subagents":[{"a":1},{"b":2}],"task_count":3,"cost":{"total_usd":0.5},"quota":{"gemini_5h":{"remaining_fraction":0.8},"gemini_weekly":{"remaining_fraction":0.35}}}'

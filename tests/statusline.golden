@@ -50,10 +50,18 @@ Opus 5.5 (high) M-BM-7 ~/P/demo M-BM-7 feat/x M-BM-7 $10.00
 ^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/.c/s/x^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.10^[[0m
 [exit=0]
 --hash-- 27e611516e7648a2
-== claude-cwd-unicode-dir
-^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/M-CM-<nM-CM-/^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.10^[[0m
+== claude-cwd-unicode-dir-default-locale
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/M-CM-</M-fM-^WM-%M-fM-^\M-,^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.10^[[0m
 [exit=0]
---hash-- 71cddd826ba243dc
+--hash-- 0127eb6a86b04600
+== claude-cwd-unicode-dir-c-locale
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/M-CM-</M-fM-^WM-%M-fM-^\M-,^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.10^[[0m
+[exit=0]
+--hash-- 0127eb6a86b04600
+== claude-cwd-unicode-dir-utf8-locale
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/M-CM-</M-fM-^WM-%M-fM-^\M-,^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.10^[[0m
+[exit=0]
+--hash-- 0127eb6a86b04600
 == claude-flag-claudecode
 ^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/plain^[[0m
 [exit=0]
