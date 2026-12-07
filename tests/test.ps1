@@ -406,10 +406,20 @@ trust_level = "trusted"
             $claudeCfg = Get-Content (Join-Path $popHome '.claude\settings.json') -Raw | ConvertFrom-Json
             if ($claudeCfg.theme -ne 'dark') { Fail 'claude theme lost' }
             if ($claudeCfg.statusLine.command -notlike '*agent-statusline.cmd') { Fail "unexpected claude statusLine command: $($claudeCfg.statusLine.command)" }
+            if ($claudeCfg.statusLine.command.Contains('\')) { Fail "claude statusLine command has backslashes, which Git Bash eats: $($claudeCfg.statusLine.command)" }
+            # Run the command string the way Claude Code does, through Git Bash.
+            $slBash = "$env:ProgramFiles\Git\bin\bash.exe"
+            if (Test-Path $slBash) {
+                $slOut = ('{"model":{"display_name":"Opus"}}' | & $slBash -c $claudeCfg.statusLine.command 2>&1 | Out-String)
+                if ($LASTEXITCODE -ne 0 -or $slOut -notmatch 'Opus') { Fail "applied statusLine command does not run under Git Bash (exit $LASTEXITCODE): $slOut" }
+            } elseif ($env:CI -eq 'true') {
+                Fail 'Git Bash is required in CI'
+            }
 
             $agyCfg = Get-Content (Join-Path $popHome '.gemini\antigravity-cli\settings.json') -Raw | ConvertFrom-Json
             if ($agyCfg.trustedWorkspaces[0] -ne 'C:\work') { Fail 'agy trustedWorkspaces lost' }
             if ($agyCfg.statusLine.command -notlike '*agent-statusline.cmd') { Fail "unexpected agy statusLine command: $($agyCfg.statusLine.command)" }
+            if ($agyCfg.statusLine.command.Contains('\')) { Fail "agy statusLine command has backslashes: $($agyCfg.statusLine.command)" }
             if (-not $agyCfg.statusLine.enabled) { Fail 'agy statusLine.enabled missing' }
 
             $codexRaw = Get-Content (Join-Path $popHome '.codex\config.toml') -Raw

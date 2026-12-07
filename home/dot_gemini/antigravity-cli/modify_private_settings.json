@@ -5,7 +5,8 @@
 {{- end -}}
 {{- $cmd := "~/.local/bin/agent-statusline" -}}
 {{- if eq .chezmoi.os "windows" -}}
-{{-   $cmd = joinPath .chezmoi.homeDir ".local" "bin" "agent-statusline.cmd" -}}
+{{- /* Forward slashes: works in Git Bash, cmd and PowerShell, unlike backslashes. */ -}}
+{{-   $cmd = printf "%s/.local/bin/agent-statusline.cmd" (replace "\\" "/" .chezmoi.homeDir) -}}
 {{- end -}}
 {{- $_ := set $data "statusLine" (dict "type" "command" "command" $cmd "enabled" true) -}}
 {{- toPrettyJson $data -}}
