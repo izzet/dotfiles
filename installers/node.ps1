@@ -6,6 +6,16 @@ if (-not $env:NODE_VERSION) {
     throw 'set NODE_VERSION in packages.txt'
 }
 
+# Scoop's fnm sets FNM_DIR for new shells only. A terminal opened earlier lacks
+# it, and fnm would silently fall back to %APPDATA%\fnm, installing Node where
+# new shells never look. Adopt the persisted value first.
+if (-not $env:FNM_DIR) {
+    foreach ($scope in @('User', 'Machine')) {
+        $fnmDir = [Environment]::GetEnvironmentVariable('FNM_DIR', $scope)
+        if ($fnmDir) { $env:FNM_DIR = $fnmDir; break }
+    }
+}
+
 $fnmEnv = & fnm env --shell powershell | Out-String
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($fnmEnv -and $fnmEnv.Trim()) { Invoke-Expression $fnmEnv }
