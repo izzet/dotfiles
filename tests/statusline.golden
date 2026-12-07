@@ -1,0 +1,96 @@
+== claude-basic
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/demo^[[0m^[[90m M-BM-7 ^[[0m^[[32mfeat/x^[[0m^[[90m M-BM-7 ^[[0m^[[90m+120/-7^[[0m^[[90m M-BM-7 ^[[0m^[[33mctx 62%^[[0m^[[90m M-BM-7 ^[[0m^[[90m5h 43%^[[0m^[[90m M-BM-7 ^[[0m^[[33m7d 71%^[[0m^[[90m M-BM-7 ^[[0m^[[35m$1.23^[[0m
+[exit=0]
+--hash-- 2a5c788f074e0646
+== claude-dirty
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/dirty^[[0m^[[90m M-BM-7 ^[[0m^[[33mmain*^[[0m^[[90m M-BM-7 ^[[0m^[[31mctx 88%^[[0m
+[exit=0]
+--hash-- 13ccb4c8667de10b
+== claude-transcript-effort
+^[[1;36mOpus 5.5 (max)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/demo^[[0m^[[90m M-BM-7 ^[[0m^[[32mfeat/x^[[0m
+[exit=0]
+--hash-- cabe1441ca30e0b4
+== claude-settings-model-effort
+^[[1;36mSonnet 5.5 (medium)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/plain^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.00^[[0m
+[exit=0]
+--hash-- d0ed66f5c2d8c236
+== claude-dated-id
+^[[1;36mSonnet 5.5 (medium)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/plain^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.50^[[0m
+[exit=0]
+--hash-- 1e143d7d5c0e22e7
+== claude-1m-suffix
+^[[1;36mOpus 5 (low)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/plain^[[0m^[[90m M-BM-7 ^[[0m^[[35m$3.00^[[0m
+[exit=0]
+--hash-- 9f525e941d7d8df6
+== claude-env-effort
+^[[1;36mOpus 5.5 (xhigh)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/plain^[[0m^[[90m M-BM-7 ^[[0m^[[35m$3.00^[[0m
+[exit=0]
+--hash-- 10dc700b4df05c5b
+== claude-unicode-branch
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/uni^[[0m^[[90m M-BM-7 ^[[0m^[[32mfeat/M-CM-<nM-CM-/-M-CM-)^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.01^[[0m
+[exit=0]
+--hash-- d585393070a96977
+== claude-home
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.01^[[0m
+[exit=0]
+--hash-- 9f0c752244fa5ba0
+== claude-no-color
+Opus 5.5 (high) M-BM-7 ~/P/demo M-BM-7 feat/x M-BM-7 $10.00
+[exit=0]
+--hash-- c68494f94728ac7b
+== claude-rate-high
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/demo^[[0m^[[90m M-BM-7 ^[[0m^[[32mfeat/x^[[0m^[[90m M-BM-7 ^[[0m^[[33mctx 60%^[[0m^[[90m M-BM-7 ^[[0m^[[31m5h 92%^[[0m^[[90m M-BM-7 ^[[0m^[[33m7d 60%^[[0m
+[exit=0]
+--hash-- a2713206e91007de
+== claude-cwd-spaces-dotdir
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/w/.h/deep^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.10^[[0m
+[exit=0]
+--hash-- dba32ac0e7f2daae
+== claude-cwd-dot-config
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/.c/s/x^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.10^[[0m
+[exit=0]
+--hash-- 27e611516e7648a2
+== claude-cwd-unicode-dir-default-locale
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/M-CM-</M-fM-^WM-%M-fM-^\M-,^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.10^[[0m
+[exit=0]
+--hash-- 0127eb6a86b04600
+== claude-cwd-unicode-dir-c-locale
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/M-CM-</M-fM-^WM-%M-fM-^\M-,^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.10^[[0m
+[exit=0]
+--hash-- 0127eb6a86b04600
+== claude-cwd-unicode-dir-utf8-locale
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/M-CM-</M-fM-^WM-%M-fM-^\M-,^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.10^[[0m
+[exit=0]
+--hash-- 0127eb6a86b04600
+== claude-flag-claudecode
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/plain^[[0m
+[exit=0]
+--hash-- dbd78094fc48c7ce
+== claude-no-workspace-uses-pwd
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/plain^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.20^[[0m
+[exit=0]
+--hash-- 2fb1a465810a2b5c
+== agy-basic
+^[[1;36mGemini 3 Pro^[[0m^[[90m M-BM-7 ^[[0m^[[35mplan^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/demo^[[0m^[[90m M-BM-7 ^[[0m^[[32mfeat/x^[[0m^[[90m M-BM-7 ^[[0m^[[90m5h 20%^[[0m^[[90m M-BM-7 ^[[0m^[[33m7d 65%^[[0m^[[90m M-BM-7 ^[[0m^[[33msandbox^[[0m^[[90m M-BM-7 ^[[0m^[[90m2 sub^[[0m^[[90m M-BM-7 ^[[0m^[[90m3 tasks^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.50^[[0m
+[exit=0]
+--hash-- 6beb39148145d411
+== agy-multi-5h
+^[[1;36mGemini 3 Pro^[[0m^[[90m M-BM-7 ^[[0m^[[33mauto^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/demo^[[0m^[[90m M-BM-7 ^[[0m^[[32mfeat/x^[[0m^[[90m M-BM-7 ^[[0m^[[90m5h 10%^[[0m^[[90m M-BM-7 ^[[0m^[[33m7d 60%^[[0m
+[exit=0]
+--hash-- 2c4f6f33dacffb64
+== agy-disabled-bucket
+^[[1;36mG^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/demo^[[0m^[[90m M-BM-7 ^[[0m^[[32mfeat/x^[[0m^[[90m M-BM-7 ^[[0m^[[90m5h 30%^[[0m
+[exit=0]
+--hash-- 9fc6734372e44833
+== agy-vcs-given
+^[[1;36mG^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/plain^[[0m^[[90m M-BM-7 ^[[0m^[[33mgiven-branch*^[[0m^[[90m M-BM-7 ^[[0m^[[35m$2.00^[[0m
+[exit=0]
+--hash-- 8ebf8486d2d92933
+== empty-input
+^[[1;36magent^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/plain^[[0m
+[exit=0]
+--hash-- f3b9c0ba1dc48177
+== garbage-input
+^[[1;36magent^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/plain^[[0m
+[exit=0]
+--hash-- f3b9c0ba1dc48177

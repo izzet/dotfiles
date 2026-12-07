@@ -1,5 +1,6 @@
 # <apt name> [pixi:<name>] [apt:-] [unless:<command>,...] [module:<name>,...] [tag:<tag>,...]
 #            [curl:<url> | script:<path>] [env:<KEY=value>,...] [args:<arg>,...] [tty:no]
+#            [scoop:<name>] [ps:<url|path>]
 #
 # pixi:<name>  name on conda-forge, if different. pixi:- means never use pixi.
 #              name=version pins it: exactly that version is installed from
@@ -10,6 +11,8 @@
 # module:<...> environment module names that provide it, if different.
 # curl:<url>   installer script, run only where apt (or pixi) is marked "-".
 # script:<...> like curl:, but a script in this repo.
+# scoop:<name> Scoop package name for install.ps1 on Windows.
+# ps:<...>     PowerShell installer URL or repo script for install.ps1.
 # env:<...>    variables for that installer only. args:<...> its arguments.
 #              $HOME is expanded in both and in unless: paths. Values cannot
 #              contain spaces or commas.
@@ -19,61 +22,61 @@
 
 # --- always ---
 build-essential          pixi:-             unless:make            module:gcc
-git
-gh
-curl
-wget
-openssh-client           pixi:openssh       unless:ssh
+git                                                                scoop:git
+gh                                                                 scoop:gh
+curl                                                               scoop:curl
+wget                                                               scoop:wget
+openssh-client           pixi:openssh       unless:ssh             scoop:openssh
 zsh
 zsh-autosuggestions
 zsh-syntax-highlighting
 tmux
-neovim                   apt:-  pixi:nvim=0.12.7
-ripgrep                  unless:rg
-fd-find                  unless:fd,fdfind
-fzf
-zoxide
-bat                      unless:bat,batcat
-direnv
-jq
+neovim                   apt:-  pixi:nvim=0.12.7  unless:nvim      scoop:neovim
+ripgrep                  unless:rg                                 scoop:ripgrep
+fd-find                  unless:fd,fdfind                          scoop:fd
+fzf                                                                scoop:fzf
+zoxide                                                             scoop:zoxide
+bat                      unless:bat,batcat                         scoop:bat
+direnv                                                             scoop:direnv
+jq                                                                 scoop:jq
 htop
 tree
 rsync
-unzip
-zip
+unzip                                                              scoop:unzip
+zip                                                                scoop:zip
 ca-certificates          pixi:-
-cmake
-ninja-build              pixi:ninja         unless:ninja
-pkg-config
-python3                  pixi:python        unless:python3         module:python
+cmake                                                              scoop:cmake
+ninja-build              pixi:ninja         unless:ninja           scoop:ninja
+pkg-config                                                         scoop:pkg-config
+python3                  pixi:python        unless:python3         module:python    scoop:python
 python3-venv             pixi:-
 python3-pip              pixi:pip           unless:pip3
-clang                                                           module:llvm,clang
-gdb
+clang                                       unless:clang           module:llvm,clang scoop:llvm
+gdb                                                                scoop:gdb
 
 # --- development ---
-shellcheck                                                      tag:dev
+shellcheck               scoop:shellcheck                           tag:dev
 
 # --- cpp ---
-libsqlite3-dev           pixi:-                                 tag:cpp
-zlib1g-dev               pixi:-                                 tag:cpp
-ccache                                                          tag:cpp
-clang-format             pixi:clang-tools   unless:clang-format module:clang-format,llvm,clang tag:cpp
-clang-tidy               pixi:clang-tools   unless:clang-tidy   module:clang-tidy,llvm,clang   tag:cpp
-cppcheck                                                        tag:cpp
-lld                                         module:lld,llvm,clang  tag:cpp
-mold                                                            tag:cpp
-lldb                                        module:lldb,llvm,clang tag:cpp
-bear                                                            tag:cpp
-doxygen                                                         tag:cpp
+libsqlite3-dev           pixi:-                                     tag:cpp
+zlib1g-dev               pixi:-                                     tag:cpp
+ccache                   scoop:ccache                               tag:cpp
+clang-format             pixi:clang-tools   unless:clang-format module:clang-format,llvm,clang scoop:llvm tag:cpp
+clang-tidy               pixi:clang-tools   unless:clang-tidy   module:clang-tidy,llvm,clang   scoop:llvm tag:cpp
+cppcheck                 scoop:cppcheck                             tag:cpp
+lld                                         unless:lld,lld-link module:lld,llvm,clang          scoop:llvm tag:cpp
+mold                                                                tag:cpp
+lldb                                        module:lldb,llvm,clang                             scoop:llvm tag:cpp
+bear                                                                tag:cpp
+doxygen                  scoop:doxygen                              tag:cpp
 
 # --- python ---
-pipx                                                            tag:python
+pipx                     scoop:pipx                                 tag:python
 ipython3                 pixi:ipython       unless:ipython3,ipython tag:python
-python3-dev              pixi:-                                 tag:python
-uv                       apt:-  curl:https://astral.sh/uv/install.sh  env:UV_NO_MODIFY_PATH=1  tag:python
-ruff                     apt:-  pixi:-  curl:https://astral.sh/ruff/install.sh  env:RUFF_NO_MODIFY_PATH=1  tag:python
-ty                       apt:-  pixi:-  curl:https://astral.sh/ty/install.sh    env:TY_NO_MODIFY_PATH=1    tag:python
+python3-dev              pixi:-                                     tag:python
+uv                       apt:-  scoop:uv    curl:https://astral.sh/uv/install.sh  env:UV_NO_MODIFY_PATH=1    tag:python
+ruff                     apt:-  pixi:-  scoop:ruff  curl:https://astral.sh/ruff/install.sh  env:RUFF_NO_MODIFY_PATH=1  tag:python
+ty                       apt:-  pixi:-  scoop:ty    curl:https://astral.sh/ty/install.sh    env:TY_NO_MODIFY_PATH=1    tag:python
 
 # --- hpc ---
 # MPI is left to apt or the site's modules: a generic build can miss the
@@ -88,27 +91,27 @@ numactl                                                         tag:hpc
 linux-perf               unless:perf                               tag:perf
 valgrind                                                        tag:perf
 strace                                                          tag:perf
-hyperfine                                                       tag:perf
+hyperfine                scoop:hyperfine                          tag:perf
 sysstat                  unless:iostat                             tag:perf
-fio                                                             tag:perf
-iperf3                   pixi:iperf         unless:iperf3       module:iperf3,iperf tag:perf
+fio                                                                tag:perf
+iperf3                   pixi:iperf         unless:iperf3       module:iperf3,iperf scoop:iperf3 tag:perf
 
 # --- node ---
 # fnm manages Node.js versions. These stay above pi, which needs Node.
 # node is pinned by NODE_VERSION; unless:- always runs its script, which checks.
-fnm     apt:- pixi:-  curl:https://fnm.vercel.app/install  args:--skip-shell,--install-dir,$HOME/.local/bin  tag:node,agents-extra,pi
-node    apt:- pixi:-  script:installers/node.sh  env:NODE_VERSION=26.14.0  unless:-  tag:node,agents-extra,pi
-pnpm    apt:- pixi:-  curl:https://get.pnpm.io/install.sh  unless:pnpm,$HOME/.local/share/pnpm/bin/pnpm,$HOME/.local/share/pnpm/pnpm  tag:node
+fnm     apt:- pixi:-  scoop:fnm   curl:https://fnm.vercel.app/install  args:--skip-shell,--install-dir,$HOME/.local/bin  tag:node,agents-extra,pi
+node    apt:- pixi:-  script:installers/node.sh  ps:installers/node.ps1  env:NODE_VERSION=26.14.0  unless:-  tag:node,agents-extra,pi
+pnpm    apt:- pixi:-  scoop:pnpm  curl:https://get.pnpm.io/install.sh  unless:pnpm,$HOME/.local/share/pnpm/bin/pnpm,$HOME/.local/share/pnpm/pnpm  tag:node
 
 # --- agent tools ---
-herdr   apt:- pixi:-  curl:https://herdr.dev/install.sh             tag:agents,herdr
+herdr   apt:- pixi:-  curl:https://herdr.dev/install.sh             ps:https://herdr.dev/install.ps1             tag:agents,herdr
 
 # --- coding agents ---
 # agents: the usual set. agents-extra: others to use now and then. Each tool
 # also has its own tag.
 # These update themselves. pi needs Node.js 22.19 or newer, provided above.
-claude  apt:- pixi:-  curl:https://claude.ai/install.sh             tag:agents,claude
-codex   apt:- pixi:-  curl:https://chatgpt.com/codex/install.sh     env:CODEX_NON_INTERACTIVE=1  tag:agents,codex
-agy     apt:- pixi:-  curl:https://antigravity.google/cli/install.sh tag:agents,agy
-pi      apt:- pixi:-  curl:https://pi.dev/install.sh                tty:no  tag:agents-extra,pi
-opencode apt:- pixi:-  curl:https://opencode.ai/install              args:--no-modify-path  tag:agents-extra,opencode
+claude  apt:- pixi:-  curl:https://claude.ai/install.sh             ps:https://claude.ai/install.ps1             tag:agents,claude
+codex   apt:- pixi:-  scoop:codex     curl:https://chatgpt.com/codex/install.sh     env:CODEX_NON_INTERACTIVE=1  tag:agents,codex
+agy     apt:- pixi:-  curl:https://antigravity.google/cli/install.sh ps:https://antigravity.google/cli/install.ps1 tag:agents,agy
+pi      apt:- pixi:-  curl:https://pi.dev/install.sh                ps:https://pi.dev/install.ps1                tty:no  tag:agents-extra,pi
+opencode apt:- pixi:- scoop:opencode  curl:https://opencode.ai/install              args:--no-modify-path  tag:agents-extra,opencode

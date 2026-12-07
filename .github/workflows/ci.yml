@@ -34,3 +34,20 @@ jobs:
           echo "$PIXI_HOME/bin" >> "$GITHUB_PATH"
       - name: Run checks
         run: CHECK_APT_NAMES=1 ./tests/test.sh
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install chezmoi
+        shell: pwsh
+        run: |
+          $binDir = Join-Path $env:RUNNER_TEMP 'chezmoi-bin'
+          New-Item -ItemType Directory -Force -Path $binDir | Out-Null
+          $installer = Invoke-RestMethod 'https://get.chezmoi.io/ps1'
+          & ([scriptblock]::Create($installer)) -b $binDir -t v2.74.2
+          Add-Content -Path $env:GITHUB_PATH -Value $binDir
+      - uses: actions/checkout@v7
+      - name: Run Windows checks
+        shell: pwsh
+        run: ./tests/test.ps1

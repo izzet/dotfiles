@@ -1,73 +1,13 @@
-#!/usr/bin/env bash
-# Chezmoi modify script for ~/.codex/config.toml (pure bash).
-set -euo pipefail
-
-read -r -d '' STATUS_LINE_BLOCK <<'EOF' || true
-status_line = [
-  "model-with-reasoning",
-  "permissions",
-  "current-dir",
-  "git-branch",
-  "context-used",
-  "five-hour-limit",
-  "weekly-limit",
-]
-status_line_use_colors = true
-EOF
-
-in_tui=0
-found_tui=0
-inserted_in_tui=0
-skip_array=0
-has_lines=0
-last_nonempty=0
-
-while IFS= read -r line || [[ -n "$line" ]]; do
-  has_lines=1
-  if ((skip_array)); then
-    [[ "$line" == *"]"* ]] && skip_array=0
-    continue
-  fi
-
-  if [[ "$line" =~ ^[[:space:]]*\[([^\]]+)\][[:space:]]*$ ]]; then
-    if ((in_tui && !inserted_in_tui)); then
-      printf '%s\n' "$STATUS_LINE_BLOCK"
-      inserted_in_tui=1
-    fi
-    sec="${BASH_REMATCH[1]}"
-    sec="${sec#"${sec%%[![:space:]]*}"}"
-    sec="${sec%"${sec##*[![:space:]]}"}"
-    if [[ "$sec" == "tui" ]]; then
-      in_tui=1
-      found_tui=1
-    else
-      in_tui=0
-    fi
-    printf '%s\n' "$line"
-    last_nonempty=1
-    continue
-  fi
-
-  if ((in_tui)) && [[ "$line" =~ ^[[:space:]]*(status_line|status_line_use_colors)[[:space:]]*= ]]; then
-    if [[ "$line" =~ ^[[:space:]]*status_line[[:space:]]*= ]] && [[ "$line" == *"["* ]] && [[ "$line" != *"]"* ]]; then
-      skip_array=1
-    fi
-    continue
-  fi
-
-  printf '%s\n' "$line"
-  if [[ -n "${line//[[:space:]]/}" ]]; then
-    last_nonempty=1
-  else
-    last_nonempty=0
-  fi
-done
-
-if ((in_tui && !inserted_in_tui)); then
-  printf '%s\n' "$STATUS_LINE_BLOCK"
-elif ((!found_tui)); then
-  if ((has_lines && last_nonempty)); then
-    printf '\n'
-  fi
-  printf '[tui]\n%s\n' "$STATUS_LINE_BLOCK"
-fi
+{{- /* chezmoi:modify-template */ -}}
+{{- $data := dict -}}
+{{- if not (empty (trim .chezmoi.stdin)) -}}
+{{-   $data = fromToml .chezmoi.stdin -}}
+{{- end -}}
+{{- $tui := dict -}}
+{{- if hasKey $data "tui" -}}
+{{-   $tui = index $data "tui" -}}
+{{- end -}}
+{{- $_ := set $tui "status_line" (list "model-with-reasoning" "permissions" "current-dir" "git-branch" "context-used" "five-hour-limit" "weekly-limit") -}}
+{{- $_ := set $tui "status_line_use_colors" true -}}
+{{- $_ := set $data "tui" $tui -}}
+{{- toToml $data -}}

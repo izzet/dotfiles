@@ -1,0 +1,9 @@
+* text=auto
+*.sh text eol=lf
+home/dot_local/bin/executable_agent-statusline text eol=lf
+home/dot_zshrc text eol=lf
+home/dot_tmux.conf text eol=lf
+home/private_dot_ssh/private_config text eol=lf
+packages.txt text eol=lf
+*.cmd text eol=crlf
+tests/statusline.golden text eol=lf

@@ -3,6 +3,13 @@
 # Pure bash + awk (no python3 or jq required).
 set -euo pipefail
 
+# Shorten paths by character, not byte: in a C locale (Git Bash's default, and a
+# bare container's) a multibyte directory name would be cut in half.
+case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+  *[Uu][Tt][Ff]-8* | *[Uu][Tt][Ff]8*) ;;
+  *) export LC_ALL=C.UTF-8 ;;
+esac
+
 use_color=1
 [[ -n "${NO_COLOR+x}" ]] && use_color=0
 
@@ -50,6 +57,13 @@ function next_tok(    c, s, esc) {
   return ""
 }
 
+# Store a value and remember the order keys first appear in, so callers can walk
+# them in payload order: "for (k in arr)" order differs between gawk and mawk.
+function setv(out, path, v) {
+  if (!(path in out)) { nkeys++; korder[nkeys] = path }
+  out[path] = v
+}
+
 function parse_val(path, out,    t, key, count, d) {
   t = next_tok()
   if (t == "{") {
@@ -90,16 +104,17 @@ function parse_val(path, out,    t, key, count, d) {
         }
       }
     }
-    if (path == "subagents") out["sub_count"] = count
+    if (path == "subagents") setv(out, "sub_count", count)
   } else if (substr(t, 1, 2) == "S:") {
-    if (path != "") out[path] = substr(t, 3)
+    if (path != "") setv(out, path, substr(t, 3))
   } else if (substr(t, 1, 2) == "B:") {
-    if (path != "" && t != "B:null") out[path] = substr(t, 3)
+    if (path != "" && t != "B:null") setv(out, path, substr(t, 3))
   }
 }
 
 function parse_json(str, out,    k) {
   for (k in out) delete out[k]
+  nkeys = 0
   buf = str; len = length(buf); pos = 1
   if (len > 0) parse_val("", out)
 }
@@ -151,6 +166,8 @@ BEGIN { buf = "" }
 { buf = buf (NR > 1 ? "\n" : "") $0 }
 END {
   parse_json(buf, vals)
+  nq = nkeys
+  for (qi = 1; qi <= nq; qi++) qorder[qi] = korder[qi]
 
   model = (vals["model.display_name"] != "" ? vals["model.display_name"] : (vals["model.id"] != "" ? vals["model.id"] : vals["model"]))
   effort = vals["model.effort"]
@@ -159,18 +176,22 @@ END {
   if (effort == "") effort = vals["reasoning_effort"]
   cycle_mode = vals["cycle_mode"]
   cwd = vals["workspace.current_dir"]
+  gsub(/\\/, "/", cwd)
   vcs_branch = vals["vcs.branch"]
   vcs_dirty = vals["vcs.dirty"]
   worktree_branch = vals["worktree.branch"]
   ctx_pct = round_int(vals["context_window.used_percentage"])
   transcript_path = vals["transcript_path"]
+  gsub(/\\/, "/", transcript_path)
 
   fh_pct = round_int(vals["rate_limits.five_hour.used_percentage"])
   sd_pct = round_int(vals["rate_limits.seven_day.used_percentage"])
 
-  # Agy quota buckets: quota.<bucket_id>.remaining_fraction
+  # Agy quota buckets: quota.<bucket_id>.remaining_fraction. The first matching
+  # bucket in payload order wins, so every awk and platform picks the same one.
   has_quota = 0
-  for (k in vals) {
+  for (qi = 1; qi <= nq; qi++) {
+    k = qorder[qi]
     if (k ~ /^quota\.[^.]+\.remaining_fraction$/) {
       has_quota = 1
       bid = k
@@ -223,6 +244,7 @@ if [[ -z "$effort" && "$is_claude" == "1" ]]; then
   if [[ -n "${CLAUDE_CODE_EFFORT_LEVEL:-}" ]]; then
     effort="$CLAUDE_CODE_EFFORT_LEVEL"
   else
+    transcript_path="${transcript_path//\\//}"
     if [[ -n "$transcript_path" && -r "$transcript_path" ]]; then
       effort=$(tail -c 65536 "$transcript_path" 2>/dev/null | awk '
         match($0, /<local-command-stdout>[^<]*<\/local-command-stdout>/) {
@@ -256,21 +278,43 @@ color() {
   fi
 }
 
+norm_win_path() {
+  local p="${1//\\//}"
+  if [[ "$p" =~ ^([A-Za-z]):(/.*)?$ ]]; then
+    local drive="${BASH_REMATCH[1],,}"
+    p="/${drive}${BASH_REMATCH[2]}"
+  fi
+  printf '%s' "$p"
+}
+
 shorten_path() {
-  local path="$1"
-  [[ -z "$path" ]] && return
-  if [[ "$path" == "$HOME" ]]; then
+  local raw="$1"
+  [[ -z "$raw" ]] && return
+  local p_slash="${raw//\\//}"
+  local home_raw="$HOME"
+  if command -v cygpath >/dev/null 2>&1; then
+    home_raw=$(cygpath -m "$HOME" 2>/dev/null || printf '%s' "$HOME")
+  fi
+  local p_norm home_norm
+  p_norm=$(norm_win_path "$p_slash")
+  home_norm=$(norm_win_path "$home_raw")
+
+  if [[ "$p_norm" == "$home_norm" ]]; then
     printf '~'
     return
   fi
-  local prefix="" rest="$path"
-  if [[ "$path" == "$HOME/"* ]]; then
+
+  local prefix="" rest="$p_slash"
+  if [[ "$p_norm" == "$home_norm/"* ]]; then
     # shellcheck disable=SC2088
     prefix="~/"
-    rest="${path#"$HOME/"}"
-  elif [[ "$path" == /* ]]; then
+    rest="${p_norm#"$home_norm/"}"
+  elif [[ "$p_slash" =~ ^([A-Za-z]:/)(.*)$ ]]; then
+    prefix="${BASH_REMATCH[1]}"
+    rest="${BASH_REMATCH[2]}"
+  elif [[ "$p_slash" == /* ]]; then
     prefix="/"
-    rest="${path#/}"
+    rest="${p_slash#/}"
   fi
 
   local IFS='/'
@@ -317,6 +361,7 @@ fi
 
 # 2. Directory (fish-style)
 [[ -z "$cwd" ]] && cwd="$PWD"
+cwd="${cwd//\\//}"
 parts+=("$(color '34' "$(shorten_path "$cwd")")")
 
 # 3. Git branch + dirty + diff stats
