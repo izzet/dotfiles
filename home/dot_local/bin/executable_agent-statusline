@@ -50,6 +50,13 @@ function next_tok(    c, s, esc) {
   return ""
 }
 
+# Store a value and remember the order keys first appear in, so callers can walk
+# them in payload order: "for (k in arr)" order differs between gawk and mawk.
+function setv(out, path, v) {
+  if (!(path in out)) { nkeys++; korder[nkeys] = path }
+  out[path] = v
+}
+
 function parse_val(path, out,    t, key, count, d) {
   t = next_tok()
   if (t == "{") {
@@ -90,16 +97,17 @@ function parse_val(path, out,    t, key, count, d) {
         }
       }
     }
-    if (path == "subagents") out["sub_count"] = count
+    if (path == "subagents") setv(out, "sub_count", count)
   } else if (substr(t, 1, 2) == "S:") {
-    if (path != "") out[path] = substr(t, 3)
+    if (path != "") setv(out, path, substr(t, 3))
   } else if (substr(t, 1, 2) == "B:") {
-    if (path != "" && t != "B:null") out[path] = substr(t, 3)
+    if (path != "" && t != "B:null") setv(out, path, substr(t, 3))
   }
 }
 
 function parse_json(str, out,    k) {
   for (k in out) delete out[k]
+  nkeys = 0
   buf = str; len = length(buf); pos = 1
   if (len > 0) parse_val("", out)
 }
@@ -151,6 +159,8 @@ BEGIN { buf = "" }
 { buf = buf (NR > 1 ? "\n" : "") $0 }
 END {
   parse_json(buf, vals)
+  nq = nkeys
+  for (qi = 1; qi <= nq; qi++) qorder[qi] = korder[qi]
 
   model = (vals["model.display_name"] != "" ? vals["model.display_name"] : (vals["model.id"] != "" ? vals["model.id"] : vals["model"]))
   effort = vals["model.effort"]
@@ -170,9 +180,11 @@ END {
   fh_pct = round_int(vals["rate_limits.five_hour.used_percentage"])
   sd_pct = round_int(vals["rate_limits.seven_day.used_percentage"])
 
-  # Agy quota buckets: quota.<bucket_id>.remaining_fraction
+  # Agy quota buckets: quota.<bucket_id>.remaining_fraction. The first matching
+  # bucket in payload order wins, so every awk and platform picks the same one.
   has_quota = 0
-  for (k in vals) {
+  for (qi = 1; qi <= nq; qi++) {
+    k = qorder[qi]
     if (k ~ /^quota\.[^.]+\.remaining_fraction$/) {
       has_quota = 1
       bid = k
