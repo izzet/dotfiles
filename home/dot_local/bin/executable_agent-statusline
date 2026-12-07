@@ -3,6 +3,13 @@
 # Pure bash + awk (no python3 or jq required).
 set -euo pipefail
 
+# Shorten paths by character, not byte: in a C locale (Git Bash's default, and a
+# bare container's) a multibyte directory name would be cut in half.
+case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+  *[Uu][Tt][Ff]-8* | *[Uu][Tt][Ff]8*) ;;
+  *) export LC_ALL=C.UTF-8 ;;
+esac
+
 use_color=1
 [[ -n "${NO_COLOR+x}" ]] && use_color=0
 
