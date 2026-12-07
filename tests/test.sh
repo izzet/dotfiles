@@ -211,6 +211,7 @@ if have chezmoi && have zsh; then
     mkdir "$t/dot"
     env -i HOME="$t/dot" PATH="$PATH" chezmoi apply --source "$repo"
     [ ! -e "$t/dot/AppData" ] || fail "AppData created on non-Windows"
+    [ ! -e "$t/dot/Documents" ] || fail "Documents created on non-Windows"
     [ ! -e "$t/dot/.local/bin/agent-statusline.cmd" ] || fail "agent-statusline.cmd created on non-Windows"
     [ -f "$t/dot/.claude/settings.json" ] || fail "claude settings not created in empty home"
     [ -f "$t/dot/.gemini/antigravity-cli/settings.json" ] || fail "agy settings not created in empty home"

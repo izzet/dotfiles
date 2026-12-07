@@ -136,6 +136,8 @@ faketool   ps:local.ps1  env:A=1  args:--x,$HOME\done.txt  unless:$HOME\done.txt
                 '.ssh\config',
                 'AppData\Local\nvim\init.lua',
                 'AppData\Roaming\herdr\config.toml',
+                'Documents\PowerShell\Microsoft.PowerShell_profile.ps1',
+                'Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1',
                 '.local\bin\agent-statusline',
                 '.local\bin\agent-statusline.cmd',
                 '.claude\settings.json',
@@ -144,6 +146,10 @@ faketool   ps:local.ps1  env:A=1  args:--x,$HOME\done.txt  unless:$HOME\done.txt
             )) {
                 if (-not (Test-Path (Join-Path $emptyHome $expected))) { Fail "missing $expected after chezmoi apply" }
             }
+            $tokens = $null
+            $parseErrors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $emptyHome 'Documents\PowerShell\Microsoft.PowerShell_profile.ps1'), [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors.Count -gt 0) { Fail "PowerShell profile syntax error: $($parseErrors[0].Message)" }
 
             $popHome = Join-Path $tempRoot 'chezmoi-pop'
             New-Item -ItemType Directory -Path (Join-Path $popHome '.claude'), (Join-Path $popHome '.codex'), (Join-Path $popHome '.gemini\antigravity-cli') | Out-Null

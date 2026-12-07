@@ -54,8 +54,9 @@ Otherwise add this to the end of `~/.bashrc`:
 
 On Windows, Linux-only files (`.zshrc`, `.tmux.conf`, `~/.config/{nvim,herdr}`)
 are skipped via `home/.chezmoiignore`. Neovim and herdr configs are applied to
-`%LOCALAPPDATA%\nvim\init.lua` and `%APPDATA%\herdr\config.toml`, and Claude /
-Antigravity CLI `statusLine` points to `%USERPROFILE%\.local\bin\agent-statusline.cmd`
+`%LOCALAPPDATA%\nvim\init.lua` and `%APPDATA%\herdr\config.toml`, PowerShell
+profiles to `Documents\{PowerShell,WindowsPowerShell}\Microsoft.PowerShell_profile.ps1`,
+and Claude / Antigravity CLI `statusLine` points to `%USERPROFILE%\.local\bin\agent-statusline.cmd`
 (using Git Bash).
 
 **3. Install the tools.** `install.ps1` uses `scoop` (installing it into
@@ -109,6 +110,7 @@ avoid repeating tags on a machine.
 ## Not tracked
 
 Per-machine settings go in `~/.zshrc.env.local`, `~/.zshrc.local`,
+`~/.powershell.env.local.ps1`, `~/.powershell.local.ps1`,
 `~/.gitconfig.local`, `~/.ssh/config.local`, `~/.tmux.conf.local` and
 `~/.config/nvim/local.lua`. This repo is public: never add private keys, tokens
 or work hostnames.
