@@ -314,6 +314,8 @@ foreach ($row in $allRows) {
         if (-not $seenScoop.ContainsKey($row.Scoop)) {
             $seenScoop[$row.Scoop] = $true
             Invoke-ScoopInstall $row.Scoop $failed
+            # A row with both runs its ps: script after the scoop package, for setup that package needs.
+            if ($row.Ps -ne '-') { $installers.Add($row) }
         }
     } elseif ($row.Ps -ne '-') {
         $installers.Add($row)

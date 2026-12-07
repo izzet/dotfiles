@@ -143,6 +143,17 @@ grep -qx 'present: faketool' "$t/mod/out" || fail "pixi curl tool name"
 grep -qF 'module load openmpi/5.0.5-x2kvx5l   # openmpi-bin' "$t/mod/out" || fail "top-level module not matched"
 if grep -q 'py-ppi-jarvis-cd' "$t/mod/out"; then fail "nested hierarchical module matched"; fi
 
+echo "== latex tools already installed are detected as present"
+mkdir -p "$t/latex/px/bin" "$t/latex/bin"
+printf '#!/bin/sh\nexit 0\n' >"$t/latex/px/bin/pixi"
+for tool in pdflatex perl; do printf '#!/bin/sh\nexit 0\n' >"$t/latex/bin/$tool"; done
+chmod +x "$t/latex/px/bin/pixi" "$t/latex/bin/"*
+env -i HOME="$t/latex" PIXI_HOME="$t/latex/px" PATH="$t/latex/bin:/usr/bin:/bin" "$repo/install.sh" --pixi --dry-run --tags=latex >"$t/latex/out" || fail "latex dry run"
+for name in tectonic perl; do
+    grep -qx "present: $name" "$t/latex/out" || fail "$name not detected"
+done
+if grep -q 'pixi global install tectonic' "$t/latex/out"; then fail "tectonic installed despite pdflatex"; fi
+
 echo "== pnpm under PNPM_HOME/bin is detected as present"
 mkdir -p "$t/pnpm/.local/share/pnpm/bin" "$t/pnpm/.local/bin" "$t/pnpm/.pixi/bin"
 printf '#!/bin/sh\nexit 0\n' >"$t/pnpm/.local/share/pnpm/bin/pnpm"

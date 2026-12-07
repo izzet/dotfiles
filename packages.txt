@@ -12,7 +12,8 @@
 # curl:<url>   installer script, run only where apt (or pixi) is marked "-".
 # script:<...> like curl:, but a script in this repo.
 # scoop:<name> Scoop package name for install.ps1 on Windows.
-# ps:<...>     PowerShell installer URL or repo script for install.ps1.
+# ps:<...>     PowerShell installer URL or repo script for install.ps1. On a row
+#              that also has scoop:, it runs once after the scoop install.
 # env:<...>    variables for that installer only. args:<...> its arguments.
 #              $HOME is expanded in both and in unless: paths. Values cannot
 #              contain spaces or commas.
@@ -77,6 +78,24 @@ python3-dev              pixi:-                                     tag:python
 uv                       apt:-  scoop:uv    curl:https://astral.sh/uv/install.sh  env:UV_NO_MODIFY_PATH=1    tag:python
 ruff                     apt:-  pixi:-  scoop:ruff  curl:https://astral.sh/ruff/install.sh  env:RUFF_NO_MODIFY_PATH=1  tag:python
 ty                       apt:-  pixi:-  scoop:ty    curl:https://astral.sh/ty/install.sh    env:TY_NO_MODIFY_PATH=1    tag:python
+
+# --- latex ---
+# apt installs TeX Live. pixi gets tectonic instead (conda-forge's texlive-core
+# has no LaTeX packages): one binary that fetches what a document needs, and
+# needs no latexmk. A site texlive module is used if there is one. Windows uses
+# MiKTeX, which installs missing packages as needed (installers/miktex.ps1 turns
+# that on); one already installed (winget) is kept as it is. latexmk is a Perl
+# script, so MiKTeX's copy fails without Perl on PATH.
+texlive-latex-recommended pixi:tectonic unless:pdflatex,tectonic module:texlive scoop:miktex ps:installers/miktex.ps1 tag:latex
+texlive-latex-extra       pixi:-                                                        tag:latex
+texlive-fonts-recommended pixi:-                                                        tag:latex
+texlive-science           pixi:-                                                        tag:latex
+texlive-bibtex-extra      pixi:-                                                        tag:latex
+texlive-xetex             pixi:-                                                        tag:latex
+texlive-luatex            pixi:-                                                        tag:latex
+biber                     pixi:-                                                        tag:latex
+latexmk                   pixi:-                                                        tag:latex
+perl                      pixi:-            unless:perl                  scoop:perl     tag:latex
 
 # --- hpc ---
 # MPI is left to apt or the site's modules: a generic build can miss the

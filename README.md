@@ -89,6 +89,7 @@ only installs what is missing and upgrades nothing.
 | `hpc` | OpenMPI, HDF5 tools, hwloc, numactl |
 | `perf` | perf, valgrind, strace, hyperfine, sysstat, fio, iperf3 |
 | `dev` | shellcheck |
+| `latex` | TeX Live with latexmk and biber (tectonic without root, MiKTeX on Windows with Perl for latexmk) |
 | `cpp` | SQLite3/zlib headers, ccache, clang-format, clang-tidy, cppcheck, lld, mold, lldb, bear, doxygen |
 | `node` | fnm, Node.js, and pnpm |
 | `agents` | claude, codex, agy, herdr |
@@ -145,3 +146,7 @@ nothing; tools that are missing are skipped locally and are an error when
 CI runs the `.sh` suites on Debian trixie and the `.ps1` ones on Windows, each as
 its own step. `tests/helpers.*` is shared setup, and `tests/statusline.golden` is
 the output both platforms must print.
+
+A fifth suite, `tests/latex.sh` or `.ps1`, compiles `tests/latex/sample.tex` to a
+PDF. It needs the `latex` tag installed, so unlike the others CI runs it in its
+own jobs, after installing that tag.
