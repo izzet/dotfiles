@@ -58,8 +58,8 @@ are skipped via `home/.chezmoiignore`. Neovim and herdr configs are applied to
 Antigravity CLI `statusLine` points to `%USERPROFILE%\.local\bin\agent-statusline.cmd`
 (using Git Bash).
 
-**3. Install the tools.** `install.ps1` uses `scoop` when installed, otherwise
-`winget` (force one with `--scoop` or `--winget`):
+**3. Install the tools.** `install.ps1` uses `scoop` (installing it into
+`~\scoop` if missing) and PowerShell installers for `ps:` entries:
 
     cd "$(chezmoi source-path)\.."
     .\install.ps1 --dry-run

@@ -1,10 +1,11 @@
 <#
 .SYNOPSIS
-Install the Windows tools listed in packages.txt using scoop, winget, or PowerShell installers.
+Install the Windows tools listed in packages.txt using scoop and PowerShell installers.
 
 .DESCRIPTION
-Mirrors install.sh on Windows. Prefers scoop when available, otherwise winget;
-force one with --scoop or --winget. Running it again only installs what is missing.
+Mirrors install.sh on Windows. Bootstraps scoop in user space if missing and
+installs missing scoop packages and ps: installers. Rerunning only installs
+what is missing.
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -13,13 +14,10 @@ function Show-Usage {
 usage: install.ps1 [options]
   --tags=a,b   also install packages with these tags ("all" for every tag).
                Defaults to `$env:DOTFILES_TAGS.
-  --scoop      force scoop
-  --winget     force winget
   --dry-run    show what would happen
 "@
 }
 
-$mode = ''
 $dryRun = $false
 $tags = if ($env:DOTFILES_TAGS) { $env:DOTFILES_TAGS } else { '' }
 
@@ -33,8 +31,6 @@ for ($i = 0; $i -lt $args.Count; $i++) {
             $tags = [string]$args[$i]
             break
         }
-        '^(--scoop|-Scoop)$' { $mode = 'scoop'; break }
-        '^(--winget|-Winget)$' { $mode = 'winget'; break }
         '^(--dry-run|-DryRun)$' { $dryRun = $true; break }
         '^(-h|--help|-Help)$' { Show-Usage; exit 0 }
         default {
@@ -48,6 +44,7 @@ for ($i = 0; $i -lt $args.Count; $i++) {
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $listPath = Join-Path $dir 'packages.txt'
 $homeDir = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
+$script:scoopAnnounced = $false
 
 function Expand-Home([string]$Value) {
     return $Value.Replace('$HOME', $homeDir)
@@ -61,15 +58,13 @@ function Parse-Packages([string]$Path) {
         $parts = $line -split '\s+'
         $name = $parts[0]
         $entry = [ordered]@{
-            Name      = $name
-            Scoop     = '-'
-            Winget    = '-'
-            Ps        = '-'
-            Unless    = ''
-            WinUnless = ''
-            Tag       = ''
-            Env       = '-'
-            Args      = '-'
+            Name   = $name
+            Scoop  = '-'
+            Ps     = '-'
+            Unless = ''
+            Tag    = ''
+            Env    = '-'
+            Args   = '-'
         }
         for ($j = 1; $j -lt $parts.Count; $j++) {
             $field = $parts[$j]
@@ -77,19 +72,17 @@ function Parse-Packages([string]$Path) {
                 $k = $Matches[1]
                 $v = $Matches[2]
                 switch ($k) {
-                    'scoop'      { $entry.Scoop = $v }
-                    'winget'     { $entry.Winget = $v }
-                    'ps'         { $entry.Ps = $v }
-                    'unless'     { $entry.Unless = $v }
-                    'win-unless' { $entry.WinUnless = $v }
-                    'tag'        { $entry.Tag = $v }
-                    'env'        {
+                    'scoop'  { $entry.Scoop = $v }
+                    'ps'     { $entry.Ps = $v }
+                    'unless' { $entry.Unless = $v }
+                    'tag'    { $entry.Tag = $v }
+                    'env'    {
                         if ($entry.Env -ne '-') { throw "packages.txt: use one env: field for $name" }
                         $entry.Env = $v
                     }
-                    'args'       { $entry.Args = $v }
+                    'args'   { $entry.Args = $v }
                     { $_ -in 'apt', 'pixi', 'module', 'curl', 'script', 'tty' } { }
-                    default      { throw "packages.txt: bad field '$field' for $name" }
+                    default  { throw "packages.txt: bad field '$field' for $name" }
                 }
             } else {
                 throw "packages.txt: bad field '$field' for $name"
@@ -148,6 +141,16 @@ function Refresh-SessionPath {
     $env:PATH = $merged -join ';'
 }
 
+function Test-WindowsAppStub([string]$Path) {
+    if ($Path -notlike '*\Microsoft\WindowsApps\*') { return $false }
+    try {
+        $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+        return ($item.Length -eq 0)
+    } catch {
+        return $false
+    }
+}
+
 function Test-CommandPresent([string]$CmdSpec) {
     if (-not $CmdSpec -or $CmdSpec -eq '-') { return $false }
     foreach ($raw in ($CmdSpec -split ',')) {
@@ -157,10 +160,27 @@ function Test-CommandPresent([string]$CmdSpec) {
             $expanded = Expand-Home $c
             if (Test-Path -Path $expanded -PathType Leaf) { return $true }
         } else {
-            if (Get-Command $c -ErrorAction SilentlyContinue) { return $true }
+            foreach ($cmd in (Get-Command $c -All -ErrorAction SilentlyContinue)) {
+                if ($cmd.Source -and (Test-WindowsAppStub $cmd.Source)) { continue }
+                return $true
+            }
         }
     }
     return $false
+}
+
+function Ensure-Scoop {
+    if (Get-Command scoop -ErrorAction SilentlyContinue) { return }
+    if ($dryRun) {
+        if (-not $script:scoopAnnounced) {
+            Write-Output "would install scoop into $(Join-Path $homeDir 'scoop')"
+            $script:scoopAnnounced = $true
+        }
+        return
+    }
+    $script = Invoke-RestMethod -Uri 'https://get.scoop.sh'
+    & ([scriptblock]::Create($script))
+    Refresh-SessionPath
 }
 
 function Invoke-ScoopInstall([string]$Pkg, [System.Collections.Generic.List[string]]$Failed) {
@@ -168,6 +188,7 @@ function Invoke-ScoopInstall([string]$Pkg, [System.Collections.Generic.List[stri
     if ($Pkg -match '^([^/]+)/(.+)$') {
         $bucket = $Matches[1]
     }
+    Ensure-Scoop
     if ($dryRun) {
         if ($bucket) { Write-Output "would ensure scoop bucket: $bucket" }
         Write-Output "would run: scoop install $Pkg"
@@ -176,6 +197,7 @@ function Invoke-ScoopInstall([string]$Pkg, [System.Collections.Generic.List[stri
     if ($bucket) {
         $buckets = (& scoop bucket list 2>$null | Out-String)
         if ($buckets -notmatch "(?m)^\s*$([regex]::Escape($bucket))\s") {
+            $global:LASTEXITCODE = 0
             & scoop bucket add $bucket
             if ($LASTEXITCODE -ne 0) {
                 $Failed.Add("  $Pkg`: failed to add scoop bucket $bucket")
@@ -187,18 +209,6 @@ function Invoke-ScoopInstall([string]$Pkg, [System.Collections.Generic.List[stri
     & scoop install $Pkg
     if ($LASTEXITCODE -ne 0) {
         $Failed.Add("  $Pkg`: scoop install failed (exit $LASTEXITCODE)")
-    }
-}
-
-function Invoke-WingetInstall([string]$Id, [System.Collections.Generic.List[string]]$Failed) {
-    if ($dryRun) {
-        Write-Output "would run: winget install --id $Id --exact"
-        return
-    }
-    $global:LASTEXITCODE = 0
-    & winget install --id $Id --exact --accept-package-agreements --accept-source-agreements
-    if ($LASTEXITCODE -ne 0) {
-        $Failed.Add("  $Id`: winget install failed (exit $LASTEXITCODE)")
     }
 }
 
@@ -265,38 +275,20 @@ function Invoke-PsInstaller([string]$Name, [string]$Url, [string]$Vars, [string]
     }
 }
 
-$hasScoop = [bool](Get-Command scoop -ErrorAction SilentlyContinue)
-$hasWinget = [bool](Get-Command winget -ErrorAction SilentlyContinue)
-
-if (-not $mode) {
-    if ($hasScoop) { $mode = 'scoop' }
-    elseif ($hasWinget) { $mode = 'winget' }
-    else { $mode = 'ps' }
-}
-
-if ($mode -eq 'scoop' -and -not $hasScoop -and -not $dryRun) {
-    throw 'scoop is not installed; pass --winget or install scoop first'
-}
-if ($mode -eq 'winget' -and -not $hasWinget -and -not $dryRun) {
-    throw 'winget is not installed; pass --scoop or install winget first'
-}
-
 $tagDisplay = if ($tags) { " (tags: $tags)" } else { '' }
-Write-Output "Installing with $mode$tagDisplay"
+Write-Output "Installing with scoop$tagDisplay"
 
 Refresh-SessionPath
 
 $installers = New-Object System.Collections.Generic.List[object]
-$skipped = New-Object System.Collections.Generic.List[string]
 $failed = New-Object System.Collections.Generic.List[string]
+$seenScoop = @{}
 
 foreach ($row in $allRows) {
     if (-not (Test-Selected $row.Tag)) { continue }
-    if ($row.Scoop -eq '-' -and $row.Winget -eq '-' -and $row.Ps -eq '-') { continue }
+    if ($row.Scoop -eq '-' -and $row.Ps -eq '-') { continue }
 
-    $cmds = if ($row.WinUnless) {
-        $row.WinUnless
-    } elseif ($row.Unless) {
+    $cmds = if ($row.Unless) {
         $row.Unless
     } elseif ($row.Scoop -ne '-') {
         ($row.Scoop -split '/')[-1]
@@ -309,30 +301,13 @@ foreach ($row in $allRows) {
         continue
     }
 
-    if ($mode -eq 'scoop') {
-        if ($row.Scoop -ne '-') {
+    if ($row.Scoop -ne '-') {
+        if (-not $seenScoop.ContainsKey($row.Scoop)) {
+            $seenScoop[$row.Scoop] = $true
             Invoke-ScoopInstall $row.Scoop $failed
-        } elseif ($row.Ps -ne '-') {
-            $installers.Add($row)
-        } elseif ($row.Winget -ne '-' -and $hasWinget) {
-            Invoke-WingetInstall $row.Winget $failed
-        } else {
-            $skipped.Add("  $($row.Name): no scoop package")
         }
-    } elseif ($mode -eq 'winget') {
-        if ($row.Winget -ne '-') {
-            Invoke-WingetInstall $row.Winget $failed
-        } elseif ($row.Ps -ne '-') {
-            $installers.Add($row)
-        } else {
-            $skipped.Add("  $($row.Name): no winget package")
-        }
-    } else {
-        if ($row.Ps -ne '-') {
-            $installers.Add($row)
-        } else {
-            $skipped.Add("  $($row.Name): no scoop or winget installed")
-        }
+    } elseif ($row.Ps -ne '-') {
+        $installers.Add($row)
     }
 }
 
@@ -342,9 +317,6 @@ foreach ($row in $installers) {
     Invoke-PsInstaller $row.Name $row.Ps $row.Env $row.Args $failed
 }
 
-if ($skipped.Count -gt 0) {
-    Write-Output "`nSkipped:`n$($skipped -join "`n")"
-}
 if ($failed.Count -gt 0) {
     [Console]::Error.WriteLine("`nFailed:`n$($failed -join "`n")")
     exit 1

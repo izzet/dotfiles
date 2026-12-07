@@ -36,9 +36,10 @@ try {
     }
 
     Write-Output '== packages.txt parses on Windows'
-    foreach ($modeFlag in @('--scoop', '--winget')) {
-        & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'install.ps1') $modeFlag --dry-run --tags=all | Out-Null
-        if ($LASTEXITCODE -ne 0) { Fail "$modeFlag dry run failed" }
+    $dryOut = (& $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'install.ps1') --dry-run --tags=all) -join "`n"
+    if ($LASTEXITCODE -ne 0) { Fail 'dry run failed' }
+    if (([regex]::Matches($dryOut, 'would run: scoop install llvm')).Count -gt 1) {
+        Fail "duplicate scoop install llvm in dry run:`n$dryOut"
     }
     $prevPref = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
@@ -91,9 +92,9 @@ faketool   ps:local.ps1  env:A=1  args:--x,$HOME\done.txt  unless:$HOME\done.txt
         $env:MOCK_BIN = $mockBin
         $env:PATH = "$mockBin;$env:SystemRoot\System32;$env:SystemRoot"
 
-        $firstOut = (& $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $mockRepo 'install.ps1') --scoop) -join "`n"
+        $firstOut = (& $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $mockRepo 'install.ps1')) -join "`n"
         if ($LASTEXITCODE -ne 0) { Fail "mock install first run failed" }
-        $secondOut = (& $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $mockRepo 'install.ps1') --scoop) -join "`n"
+        $secondOut = (& $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $mockRepo 'install.ps1')) -join "`n"
         if ($LASTEXITCODE -ne 0) { Fail "mock install second run failed" }
 
         if ($firstOut -notmatch 'present: heretool') { Fail "present tool not skipped: $firstOut" }
