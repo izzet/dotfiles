@@ -82,10 +82,10 @@ jobs:
     container: debian:trixie
     timeout-minutes: 30
     steps:
-      - name: Install git
+      - name: Install git and shellcheck
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git
+          apt-get install -y --no-install-recommends ca-certificates git shellcheck
       - uses: actions/checkout@v7
       - name: Install the latex tag (apt)
         run: |
