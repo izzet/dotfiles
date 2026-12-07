@@ -70,6 +70,12 @@ lldb                                        module:lldb,llvm,clang              
 bear                                                                tag:cpp
 doxygen                  scoop:doxygen                              tag:cpp
 
+# --- rust ---
+# rustup keeps toolchains in ~/.rustup and ~/.cargo. --no-modify-path leaves
+# shell files alone: the shell configs here already put ~/.cargo/bin on PATH,
+# and installers/rust.ps1 adds it to the User PATH on Windows.
+rustup  apt:- pixi:-  curl:https://sh.rustup.rs  ps:installers/rust.ps1  args:-y,--no-modify-path,-c,rust-analyzer  tag:rust
+
 # --- python ---
 pipx                     scoop:pipx                                 tag:python
 ipython3                 pixi:ipython       unless:ipython3,ipython tag:python

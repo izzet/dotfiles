@@ -183,6 +183,19 @@ env -i HOME="$t/cpp" PIXI_HOME="$t/cpp/px" PATH="/usr/bin:/bin" "$repo/install.s
 [ "$(grep -cx 'present: clang-tools' "$t/cpp/out")" = 2 ] || fail "clang-tools unless: not honored"
 if grep -q 'pixi global install clang-tools' "$t/cpp/out"; then fail "clang-tools reinstalled"; fi
 
+echo "== rustup already installed is detected as present"
+mkdir -p "$t/rust/px/bin" "$t/rust/bin"
+printf '#!/bin/sh\nexit 0\n' >"$t/rust/px/bin/pixi"
+printf '#!/bin/sh\nexit 0\n' >"$t/rust/bin/rustup"
+chmod +x "$t/rust/px/bin/pixi" "$t/rust/bin/rustup"
+env -i HOME="$t/rust" PIXI_HOME="$t/rust/px" PATH="$t/rust/bin:/usr/bin:/bin" "$repo/install.sh" --pixi --dry-run --tags=rust >"$t/rust/out" || fail "rust dry run"
+grep -qx 'present: rustup' "$t/rust/out" || fail "rustup not detected"
+if grep -q 'sh.rustup.rs' "$t/rust/out"; then fail "rustup installer scheduled despite rustup"; fi
+
+echo "== rustup leaves shell files alone"
+# Without this rustup edits ~/.profile, ~/.bashrc and ~/.zshenv, which are managed here.
+grep -Eq '^rustup .*args:[^ ]*--no-modify-path' packages.txt || fail "rustup row lacks --no-modify-path"
+
 # Needs current apt lists, so only on request.
 if [ "${CHECK_APT_NAMES:-}" = 1 ]; then
     echo "== apt package names exist"
