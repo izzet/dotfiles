@@ -46,6 +46,8 @@ unzip                                                              scoop:unzip
 zip                                                                scoop:zip
 ca-certificates          pixi:-
 cmake                                                              scoop:cmake
+# just: apt's is too old for the justfiles in my projects, so pixi supplies it.
+just                     apt:-  pixi:just                          scoop:just
 ninja-build              pixi:ninja         unless:ninja           scoop:ninja
 pkg-config                                                         scoop:pkg-config
 python3                  pixi:python        unless:python3         module:python    scoop:python
