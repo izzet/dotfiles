@@ -173,6 +173,19 @@ env -i HOME="$t/iperf" PIXI_HOME="$t/iperf/px" PATH="/usr/bin:/bin" "$repo/insta
 grep -qx 'present: iperf' "$t/iperf/out" || fail "iperf3 not detected for pixi:iperf"
 if grep -q 'pixi global install iperf' "$t/iperf/out"; then fail "iperf reinstalled despite iperf3"; fi
 
+echo "== just is detected as present"
+mkdir -p "$t/just/px/bin" "$t/just/bin"
+printf '#!/bin/sh\nexit 0\n' >"$t/just/px/bin/pixi"
+printf '#!/bin/sh\nexit 0\n' >"$t/just/bin/just"
+chmod +x "$t/just/px/bin/pixi" "$t/just/bin/just"
+env -i HOME="$t/just" PIXI_HOME="$t/just/px" PATH="$t/just/bin:/usr/bin:/bin" "$repo/install.sh" --pixi --dry-run >"$t/just/out" || fail "just dry run"
+grep -qx 'present: just' "$t/just/out" || fail "just not detected"
+if grep -q 'pixi global install just' "$t/just/out"; then fail "just reinstalled despite just"; fi
+
+echo "== just never comes from apt"
+# apt's is too old for justfiles that set a minimum version.
+grep -Eq '^just[[:space:]]+apt:-[[:space:]]+pixi:just' packages.txt || fail "just row must be apt:- pixi:just"
+
 echo "== clang-tools binaries are detected as present for cpp tag"
 mkdir -p "$t/cpp/px/bin"
 printf '#!/bin/sh\nexit 0\n' >"$t/cpp/px/bin/pixi"
