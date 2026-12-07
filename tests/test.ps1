@@ -317,6 +317,10 @@ faketool   ps:local.ps1            env:A=1  args:--x,$HOME\done.txt  unless:$HOM
             if ((Get-Content (Join-Path $emptyHome 'AppData\Local\nvim\init.lua') -Raw) -ne (Get-Content (Join-Path $repo 'home\dot_config\nvim\init.lua') -Raw)) {
                 Fail 'Windows nvim init.lua does not match canonical dot_config/nvim/init.lua'
             }
+            $herdrApplied = Get-Content (Join-Path $emptyHome 'AppData\Roaming\herdr\config.toml') -Raw
+            if ($herdrApplied -notmatch 'name = "catppuccin"' -or $herdrApplied -notmatch 'oryc\.open') {
+                Fail 'Windows herdr config.toml missing shared theme or Windows keybindings'
+            }
             if ((Get-Content (Join-Path $emptyHome 'Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1') -Raw) -ne (Get-Content (Join-Path $emptyHome 'Documents\PowerShell\Microsoft.PowerShell_profile.ps1') -Raw)) {
                 Fail 'WindowsPowerShell profile does not match PowerShell profile'
             }
