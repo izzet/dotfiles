@@ -9,6 +9,8 @@ echo "== syntax"
 sh -n install.sh
 sh -n tests/install.sh
 bash -n installers/node.sh
+sh -n installers/hcloud.sh
+sh -n installers/cloudflared.sh
 if have shellcheck; then
     shellcheck -x --severity=warning install.sh tests/install.sh installers/*.sh
 fi
@@ -204,6 +206,69 @@ chmod +x "$t/rust/px/bin/pixi" "$t/rust/bin/rustup"
 env -i HOME="$t/rust" PIXI_HOME="$t/rust/px" PATH="$t/rust/bin:/usr/bin:/bin" "$repo/install.sh" --pixi --dry-run --tags=rust >"$t/rust/out" || fail "rust dry run"
 grep -qx 'present: rustup' "$t/rust/out" || fail "rustup not detected"
 if grep -q 'sh.rustup.rs' "$t/rust/out"; then fail "rustup installer scheduled despite rustup"; fi
+
+echo "== cloud tools already installed are detected as present"
+mkdir -p "$t/cloud/px/bin" "$t/cloud/bin"
+printf '#!/bin/sh\nexit 0\n' >"$t/cloud/px/bin/pixi"
+for c in hcloud age cloudflared; do printf '#!/bin/sh\nexit 0\n' >"$t/cloud/bin/$c"; done
+chmod +x "$t/cloud/px/bin/pixi" "$t/cloud/bin/"*
+env -i HOME="$t/cloud" PIXI_HOME="$t/cloud/px" PATH="$t/cloud/bin:/usr/bin:/bin" "$repo/install.sh" --pixi --dry-run --tags=cloud >"$t/cloud/out" || fail "cloud dry run"
+for c in hcloud age cloudflared; do
+    grep -qx "present: $c" "$t/cloud/out" || fail "$c not detected"
+done
+if grep -q 'installers/' "$t/cloud/out"; then fail "cloud installer scheduled despite the tools"; fi
+
+echo "== hcloud.sh and cloudflared.sh install the pinned release after checking it"
+rel=$t/rel
+mkdir -p "$rel/bin" "$rel/src"
+printf '#!/bin/sh\necho "hcloud 1.2.3"\n' >"$rel/src/hcloud"
+printf '#!/bin/sh\necho "cloudflared version 1.2.3 (built today)"\n' >"$rel/src/cloudflared"
+chmod +x "$rel/src/hcloud" "$rel/src/cloudflared"
+tar -czf "$rel/src/hcloud-linux-amd64.tar.gz" -C "$rel/src" hcloud
+cp "$rel/src/hcloud-linux-amd64.tar.gz" "$rel/src/hcloud-linux-arm64.tar.gz"
+cp "$rel/src/cloudflared" "$rel/src/cloudflared-linux-amd64"
+cp "$rel/src/cloudflared" "$rel/src/cloudflared-linux-arm64"
+hsum=$(sha256sum "$rel/src/hcloud-linux-amd64.tar.gz" | awk '{ print $1 }')
+csum=$(sha256sum "$rel/src/cloudflared" | awk '{ print $1 }')
+printf '%s  hcloud-linux-amd64.tar.gz\n%s  hcloud-linux-arm64.tar.gz\n' "$hsum" "$hsum" >"$rel/src/checksums.txt"
+# The API returns the release notes as one JSON string.
+printf '{"body":"### SHA256 Checksums:\\ncloudflared-fips-linux-amd64: %s\\ncloudflared-linux-amd64: %s\\ncloudflared-linux-amd64.deb: %s\\ncloudflared-linux-arm64: %s\\n"}\n' \
+    "$(printf %064d 0)" "$csum" "$(printf %064d 0)" "$csum" >"$rel/src/release.json"
+cat >"$rel/bin/curl" <<'STUB'
+#!/bin/sh
+# curl -fsSL <url> -o <file>
+echo "$2" >>"$STUB_LOG"
+case $2 in
+    */checksums.txt) cp "$SRC/checksums.txt" "$4" ;;
+    https://api.github.com/*) cp "$SRC/release.json" "$4" ;;
+    */releases/download/*) cp "$SRC/${2##*/}" "$4" ;;
+    *) exit 22 ;;
+esac
+STUB
+chmod +x "$rel/bin/curl"
+relenv() { env -i HOME="$rel/home" SRC="$rel/src" STUB_LOG="$rel/log" PATH="$rel/bin:/usr/bin:/bin" "$@"; }
+: >"$rel/log"
+relenv HCLOUD_VERSION=1.2.3 sh installers/hcloud.sh >"$rel/h1" || fail "hcloud.sh first run"
+relenv CLOUDFLARED_VERSION=1.2.3 sh installers/cloudflared.sh >"$rel/c1" || fail "cloudflared.sh first run"
+[ "$("$rel/home/.local/bin/hcloud")" = "hcloud 1.2.3" ] || fail "hcloud not installed"
+[ "$("$rel/home/.local/bin/cloudflared")" = "cloudflared version 1.2.3 (built today)" ] || fail "cloudflared not installed"
+grep -q '/releases/download/v1.2.3/hcloud-linux-' "$rel/log" || fail "hcloud.sh did not ask for v1.2.3"
+grep -q '/releases/download/1.2.3/cloudflared-linux-' "$rel/log" || fail "cloudflared.sh did not ask for 1.2.3"
+calls=$(wc -l <"$rel/log")
+relenv HCLOUD_VERSION=1.2.3 sh installers/hcloud.sh >"$rel/h2" || fail "hcloud.sh second run"
+relenv CLOUDFLARED_VERSION=1.2.3 sh installers/cloudflared.sh >"$rel/c2" || fail "cloudflared.sh second run"
+grep -qx 'present: hcloud 1.2.3' "$rel/h2" || fail "hcloud.sh did not recognise its install"
+grep -qx 'present: cloudflared 1.2.3' "$rel/c2" || fail "cloudflared.sh did not recognise its install"
+[ "$(wc -l <"$rel/log")" = "$calls" ] || fail "an installed tool was downloaded again"
+# A checksum that does not match must install nothing.
+zeros=$(printf %064d 0)
+sed "s/^[0-9a-f]\{64\}/$zeros/" "$rel/src/checksums.txt" >"$rel/src/checksums.bad"
+mv "$rel/src/checksums.bad" "$rel/src/checksums.txt"
+sed "s/: [0-9a-f]\{64\}/: $zeros/g" "$rel/src/release.json" >"$rel/src/release.bad"
+mv "$rel/src/release.bad" "$rel/src/release.json"
+if relenv HOME="$rel/bad" HCLOUD_VERSION=1.2.3 sh installers/hcloud.sh >/dev/null 2>&1; then fail "hcloud.sh accepted a bad checksum"; fi
+if relenv HOME="$rel/bad" CLOUDFLARED_VERSION=1.2.3 sh installers/cloudflared.sh >/dev/null 2>&1; then fail "cloudflared.sh accepted a bad checksum"; fi
+[ ! -e "$rel/bad/.local/bin/hcloud" ] && [ ! -e "$rel/bad/.local/bin/cloudflared" ] || fail "a failed install left a binary"
 
 # Needs current apt lists, so only on request.
 if [ "${CHECK_APT_NAMES:-}" = 1 ]; then

@@ -77,6 +77,15 @@ doxygen                  scoop:doxygen                              tag:cpp
 # PATH itself (shell files on Linux, the User PATH on Windows).
 rustup  apt:- pixi:-  curl:https://sh.rustup.rs  ps:installers/rust.ps1  args:-y,-c,rust-analyzer  tag:rust
 
+# --- cloud ---
+# apt's hcloud is old and neither apt nor pixi has cloudflared, so on Linux their
+# scripts install the pinned release into ~/.local/bin, without root. A tool that
+# is already on PATH is kept, whatever its version. Windows takes scoop's current
+# version. age is in Scoop's extras bucket.
+age                                                                   scoop:extras/age    tag:cloud
+hcloud       apt:- pixi:-  script:installers/hcloud.sh       env:HCLOUD_VERSION=1.72.1          scoop:hcloud       tag:cloud
+cloudflared  apt:- pixi:-  script:installers/cloudflared.sh  env:CLOUDFLARED_VERSION=2026.12.0  scoop:cloudflared  tag:cloud
+
 # --- python ---
 pipx                     scoop:pipx                                 tag:python
 ipython3                 pixi:ipython       unless:ipython3,ipython tag:python
