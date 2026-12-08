@@ -31,14 +31,3 @@ try {
 } finally {
     if ($downloaded) { Remove-Item -Path $init -Force -ErrorAction SilentlyContinue }
 }
-
-# Put cargo on the User PATH, for GUI apps and agents that do not run the
-# PowerShell profile. rustup would do this itself without --no-modify-path.
-if ($env:DOTFILES_NO_PATH_UPDATE -ne '1') {
-    $cargoBin = Join-Path $env:USERPROFILE '.cargo\bin'
-    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-    $parts = if ($userPath) { @($userPath -split ';' | Where-Object { $_ }) } else { @() }
-    if ($parts -notcontains $cargoBin) {
-        [Environment]::SetEnvironmentVariable('Path', (($parts + $cargoBin) -join ';'), 'User')
-    }
-}

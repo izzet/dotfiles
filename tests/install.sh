@@ -192,10 +192,6 @@ env -i HOME="$t/rust" PIXI_HOME="$t/rust/px" PATH="$t/rust/bin:/usr/bin:/bin" "$
 grep -qx 'present: rustup' "$t/rust/out" || fail "rustup not detected"
 if grep -q 'sh.rustup.rs' "$t/rust/out"; then fail "rustup installer scheduled despite rustup"; fi
 
-echo "== rustup leaves shell files alone"
-# Without this rustup edits ~/.profile, ~/.bashrc and ~/.zshenv, which are managed here.
-grep -Eq '^rustup .*args:[^ ]*--no-modify-path' packages.txt || fail "rustup row lacks --no-modify-path"
-
 # Needs current apt lists, so only on request.
 if [ "${CHECK_APT_NAMES:-}" = 1 ]; then
     echo "== apt package names exist"
