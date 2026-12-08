@@ -3,7 +3,7 @@
 Personal dotfiles, managed with chezmoi (`home/` maps to `~`), with native Windows support. They are applied to the owner's main development machine, so a mistake here breaks a real setup.
 
 ## Layout
-- `home/`: what chezmoi applies. `modify_*` scripts merge into agent settings the agents also edit. `home/.chezmoitemplates/agent-instructions.md` is the one text written to every agent's global instruction file.
+- `home/`: what chezmoi applies. `modify_*` scripts merge into agent settings the agents also edit. `home/.chezmoitemplates/global-agent-instructions.md` is the one text written to every agent's global instruction file.
 - `packages.txt`: every tool `install.sh` (Linux) and `install.ps1` (Windows) installs. The comment at the top explains the row format. Pins such as `NODE_VERSION` and `HCLOUD_VERSION` live there too. New tools get a row, usually with a `tag:`.
 - `installers/`: scripts that rows run. Each checks for itself, so rerunning changes nothing.
 - `tests/`: suites `install`, `config`, `chezmoi` and `statusline`, each as `.sh` (Linux) and `.ps1` (Windows).
