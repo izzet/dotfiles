@@ -1,5 +1,5 @@
-# Checks install.ps1 and installers/node.ps1 against mocked scoop, fnm and
-# PowerShell installers. Installs nothing.
+# Checks install.ps1, installers/node.ps1 and installers/rust.ps1 against mocked
+# scoop, fnm, rustup-init and PowerShell installers. Installs nothing.
 . (Join-Path $PSScriptRoot 'helpers.ps1')
 
 try {
@@ -68,6 +68,56 @@ realtool  unless:realtool  scoop:realtool
         $env:HOME = $savedHome
         $env:USERPROFILE = $savedUserProfile
         $env:DOTFILES_TEST_ISOLATED = $savedIsolated
+    }
+
+    Write-Output '== rustup already installed is detected as present'
+    $rustPresBin = Join-Path $tempRoot 'rust-present-bin'
+    $rustPresHome = Join-Path $tempRoot 'rust-present-home'
+    New-Item -ItemType Directory -Path $rustPresBin, $rustPresHome | Out-Null
+    '@echo off' + "`r`n" + 'exit /b 0' | Set-Content -Path (Join-Path $rustPresBin 'rustup.cmd') -Encoding ASCII
+    $savedPath = $env:PATH
+    $savedHome = $env:HOME
+    $savedUserProfile = $env:USERPROFILE
+    $savedIsolated = $env:DOTFILES_TEST_ISOLATED
+    try {
+        $env:HOME = $rustPresHome
+        $env:USERPROFILE = $rustPresHome
+        $env:DOTFILES_TEST_ISOLATED = '1'
+        $env:PATH = "$rustPresBin;$env:SystemRoot\System32;$env:SystemRoot"
+        $rustPresOut = (& $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'install.ps1') --dry-run --tags=rust) -join "`n"
+        if ($LASTEXITCODE -ne 0) { Fail 'rust dry run failed' }
+        if ($rustPresOut -notmatch 'present: rustup') { Fail "rustup not detected: $rustPresOut" }
+        if ($rustPresOut -match 'would run installer: installers/rust.ps1') { Fail "rust installer scheduled despite rustup: $rustPresOut" }
+    } finally {
+        $env:PATH = $savedPath
+        $env:HOME = $savedHome
+        $env:USERPROFILE = $savedUserProfile
+        $env:DOTFILES_TEST_ISOLATED = $savedIsolated
+    }
+    Write-Output '== rust.ps1 passes its arguments to rustup-init and its exit code back'
+    Assert-PowerShellSyntax @('installers/rust.ps1')
+    $rustBin = Join-Path $tempRoot 'rust-bin'
+    $rustArgs = Join-Path $tempRoot 'rust-args.txt'
+    New-Item -ItemType Directory -Path $rustBin | Out-Null
+    $rustInit = Join-Path $rustBin 'rustup-init.cmd'
+    '@echo off' + "`r`n" + 'echo %*> "%MOCK_ARGS%"' + "`r`n" + 'exit /b %MOCK_EXIT%' | Set-Content -Path $rustInit -Encoding ASCII
+    $savedRustInit = $env:RUSTUP_INIT
+    try {
+        $env:RUSTUP_INIT = $rustInit
+        $env:MOCK_ARGS = $rustArgs
+        $env:MOCK_EXIT = '0'
+        & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'installers\rust.ps1') -y -c rust-analyzer *> $null
+        if ($LASTEXITCODE -ne 0) { Fail "rust.ps1 failed (exit $LASTEXITCODE)" }
+        $seen = (Get-Content $rustArgs -Raw).Trim()
+        if ($seen -ne '-y -c rust-analyzer') { Fail "rustup-init got: $seen" }
+
+        $env:MOCK_EXIT = '3'
+        & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'installers\rust.ps1') -y *> $null
+        if ($LASTEXITCODE -ne 3) { Fail "rust.ps1 hid rustup-init's exit code: $LASTEXITCODE" }
+    } finally {
+        $env:RUSTUP_INIT = $savedRustInit
+        $env:MOCK_ARGS = $null
+        $env:MOCK_EXIT = $null
     }
 
     Write-Output '== node script installs the pinned version once'

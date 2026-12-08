@@ -72,6 +72,11 @@ lldb                                        module:lldb,llvm,clang              
 bear                                                                tag:cpp
 doxygen                  scoop:doxygen                              tag:cpp
 
+# --- rust ---
+# rustup keeps toolchains in ~/.rustup and ~/.cargo, and puts ~/.cargo/bin on
+# PATH itself (shell files on Linux, the User PATH on Windows).
+rustup  apt:- pixi:-  curl:https://sh.rustup.rs  ps:installers/rust.ps1  args:-y,-c,rust-analyzer  tag:rust
+
 # --- python ---
 pipx                     scoop:pipx                                 tag:python
 ipython3                 pixi:ipython       unless:ipython3,ipython tag:python
