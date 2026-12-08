@@ -114,6 +114,12 @@ avoid repeating tags on a machine.
 - **Agents:** their installers may edit shell files. Check `chezmoi status`;
   `chezmoi apply --force ~/.zshrc` restores the tracked file. Sign in to each
   agent separately.
+- **Agent instructions:** `chezmoi apply` writes one text, from
+  `home/.chezmoitemplates/agent-instructions.md`, to each agent's global file
+  (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`,
+  `~/.config/opencode/AGENTS.md`, `~/.pi/agent/AGENTS.md`). It tells agents to
+  install tools through this repo instead of by hand. Edit the template, not the
+  copies. `AGENTS.md` in this repo's root is for agents working on the repo.
 
 ## Not tracked
 

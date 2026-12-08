@@ -73,6 +73,22 @@ try {
                 }
             }
 
+            Write-Output '== every agent gets the same instructions, pointing at this repo'
+            $agentFiles = @('.claude\CLAUDE.md', '.codex\AGENTS.md', '.gemini\GEMINI.md', '.config\opencode\AGENTS.md', '.pi\agent\AGENTS.md')
+            $claudeHash = $null
+            foreach ($f in $agentFiles) {
+                $p = Join-Path $emptyHome $f
+                if (-not (Test-Path $p)) { Fail "$f not created in empty home" }
+                if (-not $claudeHash) { $claudeHash = (Get-FileHash $p).Hash }
+                elseif ((Get-FileHash $p).Hash -ne $claudeHash) { Fail "$f differs from the Claude instructions" }
+            }
+            $instr = Get-Content (Join-Path $emptyHome '.claude\CLAUDE.md') -Raw
+            if ($instr -notmatch 'packages\.txt') { Fail 'instructions do not mention packages.txt' }
+            if ($instr -notmatch [regex]::Escape('.\install.ps1 --tags=')) { Fail 'instructions lack the Windows install command' }
+            if ($instr -match [regex]::Escape('./install.sh')) { Fail 'Linux install command in Windows instructions' }
+            if ($instr -notmatch ('dotfiles repo at .*[/\\]' + [regex]::Escape((Split-Path $repo -Leaf)) + ',')) { Fail "instructions do not name this repo: $instr" }
+            if ($instr -match '\{\{') { Fail 'unrendered template in the instructions' }
+
             Write-Output '== chezmoi modify scripts keep existing settings'
             $popHome = Join-Path $tempRoot 'chezmoi-pop'
             New-Item -ItemType Directory -Path (Join-Path $popHome '.claude'), (Join-Path $popHome '.codex'), (Join-Path $popHome '.gemini\antigravity-cli') | Out-Null
