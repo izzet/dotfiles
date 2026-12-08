@@ -30,7 +30,7 @@ if have chezmoi; then
     cmp -s home/dot_config/nvim/init.lua "$t/dot/.config/nvim/init.lua" || fail "nvim init.lua differs from the source"
 
     echo "== every agent gets the same instructions, pointing at this repo"
-    for f in .claude/CLAUDE.md .codex/AGENTS.md .gemini/GEMINI.md .config/opencode/AGENTS.md .pi/agent/AGENTS.md; do
+    for f in .claude/CLAUDE.md .codex/AGENTS.md .gemini/AGENTS.md .config/opencode/AGENTS.md .pi/agent/AGENTS.md; do
         [ -f "$t/dot/$f" ] || fail "$f not created in empty home"
         cmp -s "$t/dot/.claude/CLAUDE.md" "$t/dot/$f" || fail "$f differs from the Claude instructions"
     done

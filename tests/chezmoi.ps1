@@ -74,7 +74,7 @@ try {
             }
 
             Write-Output '== every agent gets the same instructions, pointing at this repo'
-            $agentFiles = @('.claude\CLAUDE.md', '.codex\AGENTS.md', '.gemini\GEMINI.md', '.config\opencode\AGENTS.md', '.pi\agent\AGENTS.md')
+            $agentFiles = @('.claude\CLAUDE.md', '.codex\AGENTS.md', '.gemini\AGENTS.md', '.config\opencode\AGENTS.md', '.pi\agent\AGENTS.md')
             $claudeHash = $null
             foreach ($f in $agentFiles) {
                 $p = Join-Path $emptyHome $f

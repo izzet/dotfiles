@@ -116,10 +116,12 @@ avoid repeating tags on a machine.
   agent separately.
 - **Agent instructions:** `chezmoi apply` writes one text, from
   `home/.chezmoitemplates/agent-instructions.md`, to each agent's global file
-  (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`,
+  (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md`,
   `~/.config/opencode/AGENTS.md`, `~/.pi/agent/AGENTS.md`). It tells agents to
   install tools through this repo instead of by hand. Edit the template, not the
-  copies. `AGENTS.md` in this repo's root is for agents working on the repo.
+  copies. Claude Code's user-level file is still `CLAUDE.md` (its docs list no
+  user-level `AGENTS.md`). `AGENTS.md` in this repo's root is for agents working
+  on the repo; Claude Code reads it directly from v2.1.277.
 
 ## Not tracked
 
