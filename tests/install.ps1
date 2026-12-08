@@ -94,6 +94,44 @@ realtool  unless:realtool  scoop:realtool
         $env:USERPROFILE = $savedUserProfile
         $env:DOTFILES_TEST_ISOLATED = $savedIsolated
     }
+    Write-Output '== cloud tools: installed ones are present, missing ones come from scoop'
+    $cloudBin = Join-Path $tempRoot 'cloud-bin'
+    $cloudEmpty = Join-Path $tempRoot 'cloud-empty'
+    $cloudHome = Join-Path $tempRoot 'cloud-home'
+    New-Item -ItemType Directory -Path $cloudBin, $cloudEmpty, $cloudHome | Out-Null
+    foreach ($c in 'hcloud', 'age', 'cloudflared') {
+        '@echo off' + "`r`n" + 'exit /b 0' | Set-Content -Path (Join-Path $cloudBin "$c.cmd") -Encoding ASCII
+    }
+    $savedPath = $env:PATH
+    $savedHome = $env:HOME
+    $savedUserProfile = $env:USERPROFILE
+    $savedIsolated = $env:DOTFILES_TEST_ISOLATED
+    try {
+        $env:HOME = $cloudHome
+        $env:USERPROFILE = $cloudHome
+        $env:DOTFILES_TEST_ISOLATED = '1'
+        $env:PATH = "$cloudBin;$env:SystemRoot\System32;$env:SystemRoot"
+        $cloudOut = (& $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'install.ps1') --dry-run --tags=cloud) -join "`n"
+        if ($LASTEXITCODE -ne 0) { Fail 'cloud dry run failed' }
+        foreach ($c in 'hcloud', 'age', 'cloudflared') {
+            if ($cloudOut -notmatch "present: $c") { Fail "$c not detected: $cloudOut" }
+        }
+        if ($cloudOut -match 'would run: scoop install (extras/age|hcloud|cloudflared)\b') { Fail "scoop install planned despite the tools: $cloudOut" }
+
+        $env:PATH = "$cloudEmpty;$env:SystemRoot\System32;$env:SystemRoot"
+        $cloudOut = (& $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'install.ps1') --dry-run --tags=cloud) -join "`n"
+        if ($LASTEXITCODE -ne 0) { Fail 'cloud dry run without the tools failed' }
+        foreach ($p in 'extras/age', 'hcloud', 'cloudflared') {
+            if ($cloudOut -notmatch "would run: scoop install $([regex]::Escape($p))\b") { Fail "$p not planned for scoop: $cloudOut" }
+        }
+        if ($cloudOut -notmatch 'would ensure scoop bucket: extras') { Fail "extras bucket not planned: $cloudOut" }
+        if ($cloudOut -match 'installers/(hcloud|cloudflared)\.sh') { Fail "a Linux script is planned on Windows: $cloudOut" }
+    } finally {
+        $env:PATH = $savedPath
+        $env:HOME = $savedHome
+        $env:USERPROFILE = $savedUserProfile
+        $env:DOTFILES_TEST_ISOLATED = $savedIsolated
+    }
     Write-Output '== rust.ps1 passes its arguments to rustup-init and its exit code back'
     Assert-PowerShellSyntax @('installers/rust.ps1')
     $rustBin = Join-Path $tempRoot 'rust-bin'

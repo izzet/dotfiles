@@ -91,6 +91,7 @@ only installs what is missing and upgrades nothing.
 | `dev` | shellcheck |
 | `cpp` | SQLite3/zlib headers, ccache, clang-format, clang-tidy, cppcheck, lld, mold, lldb, bear, doxygen |
 | `rust` | rustup, with clippy, rustfmt and rust-analyzer |
+| `cloud` | hcloud (Hetzner), age, cloudflared |
 | `node` | fnm, Node.js, and pnpm |
 | `agents` | claude, codex, agy, herdr |
 | `agents-extra` | pi, opencode, and Node.js for pi |
@@ -100,7 +101,11 @@ avoid repeating tags on a machine.
 
 - **Pinned versions:** Neovim comes from pixi on every machine, and Node.js is
   set by `NODE_VERSION`. To upgrade, change `packages.txt` and rerun. Projects
-  can still pick their own Node with `.nvmrc`.
+  can still pick their own Node with `.nvmrc`. On Linux, `HCLOUD_VERSION` and
+  `CLOUDFLARED_VERSION` set what a machine without them installs; one that
+  already has the tool keeps it (delete `~/.local/bin/hcloud` to move it).
+  hcloud's contexts hold API tokens in `~/.config/hcloud/cli.toml`, which is
+  never tracked here.
 - **pixi mode:** anything the system or an environment module already provides
   is not installed (`--all` overrides this). Modules are matched by name, so
   check the report.
