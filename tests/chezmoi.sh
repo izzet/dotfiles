@@ -29,6 +29,17 @@ if have chezmoi; then
     cmp -s home/private_dot_ssh/private_config "$t/dot/.ssh/config" || fail ".ssh/config differs from the source"
     cmp -s home/dot_config/nvim/init.lua "$t/dot/.config/nvim/init.lua" || fail "nvim init.lua differs from the source"
 
+    echo "== every agent gets the same instructions, pointing at this repo"
+    for f in .claude/CLAUDE.md .codex/AGENTS.md .gemini/AGENTS.md .config/opencode/AGENTS.md .pi/agent/AGENTS.md; do
+        [ -f "$t/dot/$f" ] || fail "$f not created in empty home"
+        cmp -s "$t/dot/.claude/CLAUDE.md" "$t/dot/$f" || fail "$f differs from the Claude instructions"
+    done
+    grep -q 'packages.txt' "$t/dot/.claude/CLAUDE.md" || fail "instructions do not mention packages.txt"
+    grep -q './install.sh --tags=' "$t/dot/.claude/CLAUDE.md" || fail "instructions lack the Linux install command"
+    if grep -q 'install.ps1' "$t/dot/.claude/CLAUDE.md"; then fail "Windows install command in Linux instructions"; fi
+    grep -q "dotfiles repo at .*/$(basename "$repo")," "$t/dot/.claude/CLAUDE.md" || fail "instructions do not name this repo"
+    if grep -q '{{' "$t/dot/.claude/CLAUDE.md"; then fail "unrendered template in the instructions"; fi
+
     echo "== chezmoi modify scripts keep existing settings"
     mkdir -p "$t/dot2/.claude" "$t/dot2/.codex" "$t/dot2/.gemini/antigravity-cli"
     cat >"$t/dot2/.claude/settings.json" <<'EOF'

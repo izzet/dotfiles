@@ -7,3 +7,7 @@ home/private_dot_ssh/private_config text eol=lf
 packages.txt text eol=lf
 *.cmd text eol=crlf
 tests/statusline.golden text eol=lf
+
+*.tmpl text eol=lf
+home/.chezmoitemplates/* text eol=lf
+AGENTS.md text eol=lf
