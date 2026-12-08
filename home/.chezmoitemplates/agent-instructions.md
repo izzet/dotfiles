@@ -13,5 +13,3 @@ Its tools and shell setup come from a dotfiles repo at {{ $repo }}, managed with
 - Do not install dev tools on your own with `curl | sh`, `winget`, `scoop`, `apt`, `pip` or `npm -g`. If nothing covers a tool, say so and suggest a `packages.txt` row; ask before installing it some other way.
 - A project's own toolchain pins (`rust-toolchain.toml`, `.node-version`, `.nvmrc`) are followed by rustup and fnm. Only the managers come from the repo.
 - Files chezmoi manages (`~/.zshrc`, `~/.gitconfig`, this file and others) are overwritten by `chezmoi apply`. Change them in the repo, not in place. The repo is public: never put keys, tokens or private hostnames in it, and do not print them from config files such as `~/.config/hcloud/cli.toml`.
-
-When showing me a PDF, image, or Markdown file preview, use the Oryc skill and open the file in Oryc whenever it is available.
