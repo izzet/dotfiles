@@ -1,5 +1,5 @@
 {{- $repo := .chezmoi.workingTree | default "`chezmoi source-path`, one level up" -}}
-<!-- Managed by chezmoi from home/.chezmoitemplates/agent-instructions.md in the dotfiles repo. Changes made here are overwritten. -->
+<!-- Managed by chezmoi from home/.chezmoitemplates/global-agent-instructions.md in the dotfiles repo. Changes made here are overwritten. -->
 
 # This machine
 
