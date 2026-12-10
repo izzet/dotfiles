@@ -114,6 +114,9 @@ trust_level = "trusted"
 
             $claudeCfg = Get-Content (Join-Path $popHome '.claude\settings.json') -Raw | ConvertFrom-Json
             if ($claudeCfg.theme -ne 'dark') { Fail 'claude theme lost' }
+            if ($claudeCfg.attribution.commit -ne '') { Fail 'claude commit attribution not turned off' }
+            if ($claudeCfg.attribution.pr -ne '') { Fail 'claude pr attribution not turned off' }
+            if ($claudeCfg.attribution.sessionUrl -ne $false) { Fail 'claude session link not turned off' }
             if ($claudeCfg.statusLine.command -notlike '*agent-statusline.cmd') { Fail "unexpected claude statusLine command: $($claudeCfg.statusLine.command)" }
             if ($claudeCfg.statusLine.command.Contains('\')) { Fail "claude statusLine command has backslashes, which Git Bash eats: $($claudeCfg.statusLine.command)" }
             # Run the command string the way Claude Code does, through Git Bash.

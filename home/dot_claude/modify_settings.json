@@ -9,4 +9,6 @@
 {{-   $cmd = printf "%s/.local/bin/agent-statusline.cmd" (replace "\\" "/" .chezmoi.homeDir) -}}
 {{- end -}}
 {{- $_ := set $data "statusLine" (dict "type" "command" "command" $cmd) -}}
+{{- /* No AI attribution in commits or pull requests: empty text hides the Co-Authored-By trailer and the "Generated with Claude Code" footer, and sessionUrl hides the Claude-Session trailer and session link. */ -}}
+{{- $_ := set $data "attribution" (dict "commit" "" "pr" "" "sessionUrl" false) -}}
 {{- toPrettyJson $data -}}
