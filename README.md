@@ -159,3 +159,7 @@ nothing; tools that are missing are skipped locally and are an error when
 CI runs the `.sh` suites on Debian trixie and the `.ps1` ones on Windows, each as
 its own step. `tests/helpers.*` is shared setup, and `tests/statusline.golden` is
 the output both platforms must print.
+- **AI attribution:** `chezmoi apply` sets Claude Code's `attribution` in
+  `~/.claude/settings.json` so commits and pull requests carry no
+  `Co-Authored-By` trailer, "Generated with Claude Code" footer or session link.
+  Other settings in that file are kept.
