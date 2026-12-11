@@ -22,6 +22,8 @@ if have chezmoi; then
     [ -f "$t/dot/.claude/settings.json" ] || fail "claude settings not created in empty home"
     [ -f "$t/dot/.gemini/antigravity-cli/settings.json" ] || fail "agy settings not created in empty home"
     [ -f "$t/dot/.codex/config.toml" ] || fail "codex config not created in empty home"
+    grep -q 'name = "catppuccin"' "$t/dot/.config/herdr/config.toml" || fail "herdr shared theme missing in empty home"
+    if grep -q 'keys.command' "$t/dot/.config/herdr/config.toml"; then fail "machine-specific herdr keybindings must not be tracked"; fi
     # Plain files are applied byte for byte.
     cmp -s home/dot_zshrc "$t/dot/.zshrc" || fail ".zshrc differs from home/dot_zshrc"
     cmp -s home/dot_tmux.conf "$t/dot/.tmux.conf" || fail ".tmux.conf differs from home/dot_tmux.conf"
@@ -41,7 +43,24 @@ if have chezmoi; then
     if grep -q '{{' "$t/dot/.claude/CLAUDE.md"; then fail "unrendered template in the instructions"; fi
 
     echo "== chezmoi modify scripts keep existing settings"
-    mkdir -p "$t/dot2/.claude" "$t/dot2/.codex" "$t/dot2/.gemini/antigravity-cli"
+    mkdir -p "$t/dot2/.claude" "$t/dot2/.codex" "$t/dot2/.gemini/antigravity-cli" "$t/dot2/.config/herdr"
+    cat >"$t/dot2/.config/herdr/config.toml" <<'EOF2'
+onboarding = true
+
+[experimental]
+kitty_graphics = true
+
+[theme]
+name = "nord"
+
+[worktrees]
+directory = "/work/worktrees"
+
+[[keys.command]]
+key = "prefix+f"
+type = "plugin_action"
+command = "local.plugin"
+EOF2
     cat >"$t/dot2/.claude/settings.json" <<'EOF'
 {
   "theme": "dark"
@@ -72,6 +91,12 @@ EOF
     grep -q '"cleanupPeriodDays": 90' "$t/dot2/.claude/settings.json" || fail "claude retention not set to 90 days"
     grep -q '"/work"' "$t/dot2/.gemini/antigravity-cli/settings.json" || fail "agy trustedWorkspaces lost"
     grep -q '"statusLine"' "$t/dot2/.gemini/antigravity-cli/settings.json" || fail "agy statusLine missing"
+    grep -q 'name = "catppuccin"' "$t/dot2/.config/herdr/config.toml" || fail "herdr shared theme not applied"
+    if grep -q 'nord' "$t/dot2/.config/herdr/config.toml"; then fail "herdr shared theme did not replace the local one"; fi
+    grep -q 'onboarding = false' "$t/dot2/.config/herdr/config.toml" || fail "herdr shared onboarding not applied"
+    grep -q 'kitty_graphics = true' "$t/dot2/.config/herdr/config.toml" || fail "herdr local setting lost"
+    grep -q '"/work/worktrees"' "$t/dot2/.config/herdr/config.toml" || fail "herdr worktrees directory lost"
+    grep -q 'local.plugin' "$t/dot2/.config/herdr/config.toml" || fail "herdr local keybinding lost"
     grep -q 'model = "gpt-x"' "$t/dot2/.codex/config.toml" || fail "codex model lost"
     grep -q '\[projects."/work"\]' "$t/dot2/.codex/config.toml" || fail "codex projects lost"
     grep -q '"permissions"' "$t/dot2/.codex/config.toml" || fail "codex permissions missing"
