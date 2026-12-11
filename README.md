@@ -57,9 +57,11 @@ are skipped via `home/.chezmoiignore`. The Neovim config is applied to
 `%LOCALAPPDATA%\nvim\init.lua` and the PowerShell profiles to
 `Documents\{PowerShell,WindowsPowerShell}\Microsoft.PowerShell_profile.ps1`.
 Claude / Antigravity CLI `statusLine` points to `%USERPROFILE%\.local\bin\agent-statusline.cmd`
-(using Git Bash). herdr's `%APPDATA%\herdr\config.toml` is merged, not
-replaced: only the shared theme and UI settings are set, and your own
-keybindings and plugins in that file are kept.
+(using Git Bash). herdr's config (`%APPDATA%\herdr\config.toml` on Windows,
+`~/.config/herdr/config.toml` on Linux) is merged, not replaced: only the
+shared settings in `home/.chezmoitemplates/herdr-config.toml` are set, and
+everything else in that file is kept, such as your keybindings, plugins and
+worktrees directory.
 
 **3. Install the tools.** `install.ps1` uses `scoop` (installing it into
 `~\scoop` if missing) and PowerShell installers for `ps:` entries:

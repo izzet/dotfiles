@@ -49,8 +49,8 @@ try {
             }
             $herdrPath = Join-Path $emptyHome 'AppData\Roaming\herdr\config.toml'
             $herdrApplied = Get-Content $herdrPath -Raw
-            if ($herdrApplied -notmatch 'name = "catppuccin"' -or $herdrApplied -notmatch 'show_agent_labels_on_pane_borders = false') {
-                Fail 'Windows herdr config.toml missing shared theme or ui setting'
+            if ($herdrApplied -notmatch 'name = "catppuccin"' -or $herdrApplied -notmatch 'onboarding = false') {
+                Fail 'Windows herdr config.toml missing the shared settings'
             }
             if ($herdrApplied -match 'keys\.command') {
                 Fail 'machine-specific herdr keybindings must not be tracked'

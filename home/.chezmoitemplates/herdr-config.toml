@@ -1,0 +1,19 @@
+{{- /* Merges the herdr settings every machine shares into the live config (the
+       modify script's stdin) and leaves the rest of it alone, such as a machine's
+       worktrees directory or plugin keybindings. Shared keys win. Used by the
+       Linux and Windows modify scripts. */ -}}
+{{- $shared := fromToml `
+onboarding = false
+
+[theme]
+name = "catppuccin"
+auto_switch = false
+` -}}
+{{- $data := dict -}}
+{{- if not (empty (trim .chezmoi.stdin)) -}}
+{{-   $data = fromToml .chezmoi.stdin -}}
+{{- end -}}
+{{- range $key, $value := $shared -}}
+{{-   $_ := set $data $key $value -}}
+{{- end -}}
+{{- toToml $data -}}
