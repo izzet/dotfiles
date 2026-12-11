@@ -69,6 +69,7 @@ EOF
     grep -q '"commit": ""' "$t/dot2/.claude/settings.json" || fail "claude commit attribution not turned off"
     grep -q '"pr": ""' "$t/dot2/.claude/settings.json" || fail "claude pr attribution not turned off"
     grep -q '"sessionUrl": false' "$t/dot2/.claude/settings.json" || fail "claude session link not turned off"
+    grep -q '"cleanupPeriodDays": 90' "$t/dot2/.claude/settings.json" || fail "claude retention not set to 90 days"
     grep -q '"/work"' "$t/dot2/.gemini/antigravity-cli/settings.json" || fail "agy trustedWorkspaces lost"
     grep -q '"statusLine"' "$t/dot2/.gemini/antigravity-cli/settings.json" || fail "agy statusLine missing"
     grep -q 'model = "gpt-x"' "$t/dot2/.codex/config.toml" || fail "codex model lost"

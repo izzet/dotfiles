@@ -163,3 +163,6 @@ the output both platforms must print.
   `~/.claude/settings.json` so commits and pull requests carry no
   `Co-Authored-By` trailer, "Generated with Claude Code" footer or session link.
   Other settings in that file are kept.
+- **Claude retention:** `chezmoi apply` sets `cleanupPeriodDays` to 90 in
+  `~/.claude/settings.json`, so Claude Code deletes session transcripts and file
+  history after 90 days (its default is 30).
