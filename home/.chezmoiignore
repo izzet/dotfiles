@@ -8,3 +8,12 @@ AppData
 Documents
 .local/bin/agent-statusline.cmd
 {{ end -}}
+{{- /* A directory here that is a symlink, such as ~/.claude pointing at a bigger
+       disk, would be replaced by a real, empty directory. Ignoring it leaves the
+       link and everything behind it alone. */ -}}
+{{ range $dir := list ".claude" ".codex" ".config" ".config/herdr" ".config/nvim" ".config/opencode" ".gemini" ".gemini/antigravity-cli" ".local" ".local/bin" ".pi" ".pi/agent" ".ssh" "AppData" "AppData/Local" "AppData/Local/nvim" "AppData/Roaming" "AppData/Roaming/herdr" "Documents" "Documents/PowerShell" "Documents/WindowsPowerShell" -}}
+{{-   $info := lstat (joinPath $.chezmoi.destDir $dir) -}}
+{{-   if and $info (eq $info.type "symlink") }}
+{{ $dir }}
+{{-   end }}
+{{ end -}}

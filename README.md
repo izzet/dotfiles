@@ -168,3 +168,8 @@ the output both platforms must print.
 - **Claude retention:** `chezmoi apply` sets `cleanupPeriodDays` to 90 in
   `~/.claude/settings.json`, so Claude Code deletes session transcripts and file
   history after 90 days (its default is 30).
+- **Symlinked directories:** if a directory chezmoi manages is a symlink, such
+  as `~/.claude` pointing at a bigger disk, `chezmoi apply` leaves it and
+  everything behind it alone (see `home/.chezmoiignore`). Without that it would
+  replace the link with an empty directory. The agent files in it are then not
+  managed on that machine.

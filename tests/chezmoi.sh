@@ -102,6 +102,33 @@ EOF
     grep -q '"permissions"' "$t/dot2/.codex/config.toml" || fail "codex permissions missing"
     diff_out=$(env -i HOME="$t/dot2" PATH="$PATH" chezmoi diff --source "$repo")
     [ -z "$diff_out" ] || { printf '%s\n' "$diff_out" >&2; fail "chezmoi modify not idempotent"; }
+
+    echo "== chezmoi leaves a symlinked directory alone"
+    # A managed directory that is a symlink (~/.claude pointing at a bigger disk)
+    # must not be replaced by an empty one, nor written into. (chezmoi keeps its
+    # own state in ~/.config/chezmoi, so that entry may appear behind .config.)
+    dirs=$(env -i HOME="$t/dot" PATH="$PATH" chezmoi managed --include=dirs --source "$repo")
+    n=0
+    while IFS= read -r d; do
+        n=$((n + 1))
+        h="$t/sym$n"
+        mkdir -p "$h/$(dirname "$d")" "$t/symdata$n"
+        echo keep >"$t/symdata$n/keep"
+        ln -s "$t/symdata$n" "$h/$d"
+        sym_out=$(env -i HOME="$h" PATH="$PATH" chezmoi diff --source "$repo" 2>&1) || fail "chezmoi diff failed with $d as a symlink"
+        case $sym_out in *120777*) fail "chezmoi would replace the symlink at $d" ;; esac
+        env -i HOME="$h" PATH="$PATH" chezmoi apply --source "$repo" || fail "chezmoi apply failed with $d as a symlink"
+        [ -L "$h/$d" ] || fail "$d is no longer a symlink after chezmoi apply"
+        left=""
+        for e in "$t/symdata$n"/* "$t/symdata$n"/.[!.]*; do
+            [ -e "$e" ] || continue
+            [ "${e##*/}" = chezmoi ] || left="$left ${e##*/}"
+        done
+        [ "$left" = " keep" ] || fail "chezmoi wrote into the directory behind the $d symlink:$left"
+    done <<EOF2
+$dirs
+EOF2
+    [ "$n" -gt 5 ] || fail "found only $n managed directories"
 fi
 
 echo "All chezmoi checks passed"
