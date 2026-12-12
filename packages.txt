@@ -57,7 +57,7 @@ clang                                       unless:clang           module:llvm,c
 gdb                                                                scoop:gdb
 
 # --- development ---
-shellcheck               scoop:shellcheck                           tag:dev
+shellcheck               apt:-  pixi:shellcheck=0.10.0  unless:shellcheck  scoop:shellcheck  tag:dev
 
 # --- cpp ---
 libsqlite3-dev           pixi:-                                     tag:cpp
