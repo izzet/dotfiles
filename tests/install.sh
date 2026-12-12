@@ -145,6 +145,45 @@ grep -qx 'present: faketool' "$t/mod/out" || fail "pixi curl tool name"
 grep -qF 'module load openmpi/5.0.5-x2kvx5l   # openmpi-bin' "$t/mod/out" || fail "top-level module not matched"
 if grep -q 'py-ppi-jarvis-cd' "$t/mod/out"; then fail "nested hierarchical module matched"; fi
 
+echo "== the hpc MPI rows prefer the site's MVAPICH2 module, newest version"
+# Uses the real rows, with the commands swapped so a local MPI cannot satisfy them.
+mkdir -p "$t/mpi/bin" "$t/mpi/px/bin"
+cp install.sh "$t/mpi/"
+grep -E '^(openmpi-bin|libopenmpi-dev) ' packages.txt | sed 's/unless:mpirun/unless:nonexistent_mpirun_cmd/; s/unless:mpicc/unless:nonexistent_mpicc_cmd/' >"$t/mpi/packages.txt"
+[ "$(wc -l <"$t/mpi/packages.txt")" = 2 ] || fail "expected two MPI rows in packages.txt"
+printf '#!/bin/sh\nexit 0\n' >"$t/mpi/px/bin/pixi"
+cat >"$t/mpi/bin/bash" <<'STUB'
+#!/bin/sh
+cat <<'OUT'
+/sw/modulefiles:
+mpifileutils/0.11
+mvapich2-tce/2.3.7
+mvapich2/2.3.6
+mvapich2/2.3.7
+openmpi/4.1.2
+OUT
+STUB
+chmod +x "$t"/mpi/bin/* "$t/mpi/px/bin/pixi"
+env -i HOME="$t/mpi" PIXI_HOME="$t/mpi/px" PATH="$t/mpi/bin:/usr/bin:/bin" "$t/mpi/install.sh" --pixi --dry-run --tags=hpc >"$t/mpi/out" || fail "mpi module dry run"
+grep -qF 'module load mvapich2/2.3.7   # openmpi-bin' "$t/mpi/out" || fail "openmpi-bin did not suggest mvapich2/2.3.7"
+grep -qF 'module load mvapich2/2.3.7   # libopenmpi-dev' "$t/mpi/out" || fail "libopenmpi-dev did not suggest mvapich2/2.3.7"
+if grep -q -E 'openmpi/4|mvapich2-tce|mpifileutils' "$t/mpi/out"; then fail "suggested a module that is not the named MPI"; fi
+grep -qF 'not from your shell startup' "$t/mpi/out" || fail "module advice does not say to load per project"
+# A Cray system has cray-mpich (and an ABI variant), no MVAPICH2.
+cat >"$t/mpi/bin/bash" <<'STUB'
+#!/bin/sh
+cat <<'OUT'
+/opt/modulefiles:
+cray-mpich-abi/8.1.30
+cray-mpich/8.1.28
+cray-mpich/8.1.30
+openmpi/4.1.2
+OUT
+STUB
+env -i HOME="$t/mpi" PIXI_HOME="$t/mpi/px" PATH="$t/mpi/bin:/usr/bin:/bin" "$t/mpi/install.sh" --pixi --dry-run --tags=hpc >"$t/mpi/out" || fail "cray mpi module dry run"
+grep -qF 'module load cray-mpich/8.1.30   # openmpi-bin' "$t/mpi/out" || fail "openmpi-bin did not suggest cray-mpich/8.1.30"
+if grep -q -E 'cray-mpich-abi|openmpi/4' "$t/mpi/out"; then fail "cray-mpich suggestion picked the ABI variant or openmpi"; fi
+
 echo "== pnpm under PNPM_HOME/bin is detected as present"
 mkdir -p "$t/pnpm/.local/share/pnpm/bin" "$t/pnpm/.local/bin" "$t/pnpm/.pixi/bin"
 printf '#!/bin/sh\nexit 0\n' >"$t/pnpm/.local/share/pnpm/bin/pnpm"

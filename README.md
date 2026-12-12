@@ -88,7 +88,7 @@ only installs what is missing and upgrades nothing.
 | Tag | Adds |
 |---|---|
 | `python` | pipx, IPython, uv, ruff, ty, Python headers |
-| `hpc` | OpenMPI, HDF5 tools, hwloc, numactl |
+| `hpc` | MPI (apt or site modules), HDF5 tools, hwloc, numactl |
 | `perf` | perf, valgrind, strace, hyperfine, sysstat, fio, iperf3 |
 | `dev` | shellcheck |
 | `cpp` | SQLite3/zlib headers, ccache, clang-format, clang-tidy, cppcheck, lld, mold, lldb, bear, doxygen |
@@ -111,7 +111,9 @@ avoid repeating tags on a machine.
   never tracked here.
 - **pixi mode:** anything the system or an environment module already provides
   is not installed (`--all` overrides this). Modules are matched by name, so
-  check the report.
+  check the report. The report suggests `module load` lines; use them per
+  project or script, not from your shell startup, so PATH and library paths
+  stay clean.
 - **Small home quota:** put `export PIXI_HOME=/path` in `~/.zshrc.env.local`,
   and export it before running `install.sh`.
 - **Agents:** their installers may edit shell files. Check `chezmoi status`;
