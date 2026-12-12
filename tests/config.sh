@@ -14,7 +14,7 @@ fi
 echo "== nvim config loads"
 if have nvim; then
     mkdir -p "$t/vim/config"
-    cp -r "$repo/home/dot_config/nvim" "$t/vim/config/"
+    cp -r "$repo/home/private_dot_config/nvim" "$t/vim/config/"
     env HOME="$t/vim" XDG_CONFIG_HOME="$t/vim/config" XDG_DATA_HOME="$t/vim/data" \
         XDG_STATE_HOME="$t/vim/state" nvim --headless +qa >"$t/vim.out" 2>&1 ||
         fail "nvim exited with an error"

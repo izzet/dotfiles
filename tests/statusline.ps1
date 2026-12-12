@@ -18,8 +18,8 @@ try {
         $slDir = Join-Path $tempRoot 'sl-bin'
         New-Item -ItemType Directory -Path $slDir | Out-Null
         $cmdWrap = Join-Path $slDir 'agent-statusline.cmd'
-        Copy-Item (Join-Path $repo 'home\dot_local\bin\agent-statusline.cmd') $slDir
-        Copy-Item (Join-Path $repo 'home\dot_local\bin\executable_agent-statusline') (Join-Path $slDir 'agent-statusline')
+        Copy-Item (Join-Path $repo 'home\private_dot_local\bin\agent-statusline.cmd') $slDir
+        Copy-Item (Join-Path $repo 'home\private_dot_local\bin\executable_agent-statusline') (Join-Path $slDir 'agent-statusline')
 
         $slClaudeHome = Join-Path $tempRoot 'sl-claude'
         New-Item -ItemType Directory -Path (Join-Path $slClaudeHome '.claude') | Out-Null

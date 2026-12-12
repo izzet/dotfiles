@@ -11,7 +11,7 @@ try {
         $nvimLocal = Join-Path $tempRoot 'nvim-local'
         $nvimCfg = Join-Path $nvimLocal 'nvim'
         New-Item -ItemType Directory -Path $nvimCfg | Out-Null
-        Copy-Item (Join-Path $repo 'home\dot_config\nvim\init.lua') (Join-Path $nvimCfg 'init.lua')
+        Copy-Item (Join-Path $repo 'home\private_dot_config\nvim\init.lua') (Join-Path $nvimCfg 'init.lua')
         $savedLocalApp = $env:LOCALAPPDATA
         try {
             $env:LOCALAPPDATA = $nvimLocal
