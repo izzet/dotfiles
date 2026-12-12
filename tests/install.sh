@@ -188,6 +188,16 @@ echo "== just never comes from apt"
 # apt's is too old for justfiles that set a minimum version.
 grep -Eq '^just[[:space:]]+apt:-[[:space:]]+pixi:just' packages.txt || fail "just row must be apt:- pixi:just"
 
+echo "== shellcheck is pinned, from pixi, on every machine"
+# Debian ships whatever it ships; clusters can have one too old for the directives the tests use.
+mkdir -p "$t/sc/px/bin"
+printf '#!/bin/sh\nexit 0\n' >"$t/sc/px/bin/pixi"
+chmod +x "$t/sc/px/bin/pixi"
+for mode in --apt --pixi; do
+    env -i HOME="$t/sc" PIXI_HOME="$t/sc/px" PATH="/usr/bin:/bin" "$repo/install.sh" "$mode" --dry-run --tags=dev >"$t/sc/out" || fail "shellcheck $mode dry run"
+    grep -q 'would run: pixi global install shellcheck=[0-9][0-9.]*$' "$t/sc/out" || fail "shellcheck not pinned from pixi with $mode"
+done
+
 echo "== clang-tools binaries are detected as present for cpp tag"
 mkdir -p "$t/cpp/px/bin"
 printf '#!/bin/sh\nexit 0\n' >"$t/cpp/px/bin/pixi"

@@ -101,9 +101,10 @@ only installs what is missing and upgrades nothing.
 Each agent also has its own tag, such as `--tags=claude`. Set `DOTFILES_TAGS` to
 avoid repeating tags on a machine.
 
-- **Pinned versions:** Neovim comes from pixi on every machine, and Node.js is
-  set by `NODE_VERSION`. To upgrade, change `packages.txt` and rerun. Projects
-  can still pick their own Node with `.nvmrc`. On Linux, `HCLOUD_VERSION` and
+- **Pinned versions:** Neovim and shellcheck (0.10.0, what CI uses) come from
+  pixi on every machine, and Node.js is set by `NODE_VERSION`. To upgrade,
+  change `packages.txt` and rerun. Projects can still pick their own Node with
+  `.nvmrc`. On Linux, `HCLOUD_VERSION` and
   `CLOUDFLARED_VERSION` set what a machine without them installs; one that
   already has the tool keeps it (delete `~/.local/bin/hcloud` to move it).
   hcloud's contexts hold API tokens in `~/.config/hcloud/cli.toml`, which is
