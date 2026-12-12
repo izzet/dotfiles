@@ -29,7 +29,11 @@ if have chezmoi; then
     cmp -s home/dot_tmux.conf "$t/dot/.tmux.conf" || fail ".tmux.conf differs from home/dot_tmux.conf"
     cmp -s home/dot_gitconfig "$t/dot/.gitconfig" || fail ".gitconfig differs from home/dot_gitconfig"
     cmp -s home/private_dot_ssh/private_config "$t/dot/.ssh/config" || fail ".ssh/config differs from the source"
-    cmp -s home/dot_config/nvim/init.lua "$t/dot/.config/nvim/init.lua" || fail "nvim init.lua differs from the source"
+    cmp -s home/private_dot_config/nvim/init.lua "$t/dot/.config/nvim/init.lua" || fail "nvim init.lua differs from the source"
+    # ~/.config and ~/.local are private (0700); their subdirectories are not.
+    for d in .config .local; do
+        [ "$(stat -c %a "$t/dot/$d")" = 700 ] || fail "$d is not private (0700)"
+    done
 
     echo "== every agent gets the same instructions, pointing at this repo"
     for f in .claude/CLAUDE.md .codex/AGENTS.md .gemini/AGENTS.md .config/opencode/AGENTS.md .pi/agent/AGENTS.md; do

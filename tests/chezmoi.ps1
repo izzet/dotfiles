@@ -44,8 +44,8 @@ try {
                 if (-not (Test-Path (Join-Path $emptyHome $expected))) { Fail "missing $expected after chezmoi apply" }
             }
 
-            if ((Get-Content (Join-Path $emptyHome 'AppData\Local\nvim\init.lua') -Raw) -ne (Get-Content (Join-Path $repo 'home\dot_config\nvim\init.lua') -Raw)) {
-                Fail 'Windows nvim init.lua does not match canonical dot_config/nvim/init.lua'
+            if ((Get-Content (Join-Path $emptyHome 'AppData\Local\nvim\init.lua') -Raw) -ne (Get-Content (Join-Path $repo 'home\private_dot_config\nvim\init.lua') -Raw)) {
+                Fail 'Windows nvim init.lua does not match canonical private_dot_config/nvim/init.lua'
             }
             $herdrPath = Join-Path $emptyHome 'AppData\Roaming\herdr\config.toml'
             $herdrApplied = Get-Content $herdrPath -Raw
