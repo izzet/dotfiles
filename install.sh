@@ -365,7 +365,7 @@ $installers
 LIST
 
 [ -z "$skipped" ] || printf '\nSkipped:\n%s' "$skipped"
-[ -z "$modules" ] || printf '\nAvailable as modules, so not installed. Add what you need to ~/.zshrc.local:\n%s' "$modules"
+[ -z "$modules" ] || printf '\nAvailable as modules, so not installed. Load them per project or script, not from your shell startup:\n%s' "$modules"
 if [ -n "$failed" ]; then
     printf '\nFailed:\n%s' "$failed" >&2
     exit 1

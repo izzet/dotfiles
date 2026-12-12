@@ -97,8 +97,8 @@ ty                       apt:-  pixi:-  scoop:ty    curl:https://astral.sh/ty/in
 # --- hpc ---
 # MPI is left to apt or the site's modules: a generic build can miss the
 # cluster's interconnect and scheduler.
-openmpi-bin              pixi:-             unless:mpirun          module:openmpi,mpich,mpi tag:hpc
-libopenmpi-dev           pixi:-             unless:mpicc           module:openmpi,mpich,mpi tag:hpc
+openmpi-bin              pixi:-             unless:mpirun          module:mvapich2,cray-mpich,openmpi,mpich,mpi tag:hpc
+libopenmpi-dev           pixi:-             unless:mpicc           module:mvapich2,cray-mpich,openmpi,mpich,mpi tag:hpc
 hdf5-tools               pixi:hdf5          unless:h5dump          tag:hpc
 hwloc                    pixi:libhwloc      unless:lstopo-no-graphics,lstopo module:hwloc tag:hpc
 numactl                                                         tag:hpc
