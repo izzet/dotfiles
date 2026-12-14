@@ -250,6 +250,21 @@ echo '{}' >"$t/ts/px/envs/tree-sitter-cli/conda-meta/tree-sitter-cli-$ts_pin-h0_
 env -i HOME="$t/ts" PIXI_HOME="$t/ts/px" PATH="/usr/bin:/bin" "$repo/install.sh" --apt --dry-run --tags=dev >"$t/ts/out2" || fail "tree-sitter-cli present dry run"
 grep -qx "present: tree-sitter-cli=$ts_pin" "$t/ts/out2" || fail "installed pinned tree-sitter-cli not detected"
 
+echo "== graphviz is detected by its dot command, and installed from pixi when missing"
+mkdir -p "$t/gv/px/bin" "$t/gv/bin"
+printf '#!/bin/sh
+exit 0
+' >"$t/gv/px/bin/pixi"
+chmod +x "$t/gv/px/bin/pixi"
+env -i HOME="$t/gv" PIXI_HOME="$t/gv/px" PATH="/usr/bin:/bin" "$repo/install.sh" --pixi --dry-run --tags=dev >"$t/gv/out" || fail "graphviz dry run"
+grep -q 'would run: pixi global install graphviz$' "$t/gv/out" || fail "graphviz not installed from pixi"
+printf '#!/bin/sh
+exit 0
+' >"$t/gv/bin/dot"
+chmod +x "$t/gv/bin/dot"
+env -i HOME="$t/gv" PIXI_HOME="$t/gv/px" PATH="$t/gv/bin:/usr/bin:/bin" "$repo/install.sh" --pixi --dry-run --tags=dev >"$t/gv/out2" || fail "graphviz present dry run"
+grep -qx 'present: graphviz' "$t/gv/out2" || fail "dot on PATH did not count as graphviz"
+
 echo "== clang-tools binaries are detected as present for cpp tag"
 mkdir -p "$t/cpp/px/bin"
 printf '#!/bin/sh\nexit 0\n' >"$t/cpp/px/bin/pixi"

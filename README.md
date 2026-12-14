@@ -90,7 +90,7 @@ only installs what is missing and upgrades nothing.
 | `python` | pipx, IPython, uv, ruff, ty, Python headers |
 | `hpc` | MPI (apt or site modules), HDF5 tools, hwloc, numactl |
 | `perf` | perf, valgrind, strace, hyperfine, sysstat, fio, iperf3 |
-| `dev` | shellcheck, tree-sitter CLI |
+| `dev` | shellcheck, tree-sitter CLI, Graphviz (`dot`) |
 | `cpp` | SQLite3/zlib headers, ccache, clang-format, clang-tidy, cppcheck, lld, mold, lldb, bear, doxygen |
 | `rust` | rustup, with clippy, rustfmt and rust-analyzer |
 | `cloud` | hcloud (Hetzner), age, cloudflared |
