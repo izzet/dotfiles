@@ -58,6 +58,7 @@ gdb                                                                scoop:gdb
 
 # --- development ---
 shellcheck               apt:-  pixi:shellcheck=0.10.0  unless:shellcheck  scoop:shellcheck  tag:dev
+tree-sitter-cli          apt:-  pixi:tree-sitter-cli=0.27.2  unless:tree-sitter  scoop:tree-sitter  tag:dev
 
 # --- cpp ---
 libsqlite3-dev           pixi:-                                     tag:cpp

@@ -90,7 +90,7 @@ only installs what is missing and upgrades nothing.
 | `python` | pipx, IPython, uv, ruff, ty, Python headers |
 | `hpc` | MPI (apt or site modules), HDF5 tools, hwloc, numactl |
 | `perf` | perf, valgrind, strace, hyperfine, sysstat, fio, iperf3 |
-| `dev` | shellcheck |
+| `dev` | shellcheck, tree-sitter CLI |
 | `cpp` | SQLite3/zlib headers, ccache, clang-format, clang-tidy, cppcheck, lld, mold, lldb, bear, doxygen |
 | `rust` | rustup, with clippy, rustfmt and rust-analyzer |
 | `cloud` | hcloud (Hetzner), age, cloudflared |
@@ -101,8 +101,9 @@ only installs what is missing and upgrades nothing.
 Each agent also has its own tag, such as `--tags=claude`. Set `DOTFILES_TAGS` to
 avoid repeating tags on a machine.
 
-- **Pinned versions:** Neovim and shellcheck (0.10.0, what CI uses) come from
-  pixi on every machine, and Node.js is set by `NODE_VERSION`. To upgrade,
+- **Pinned versions:** Neovim, shellcheck (0.10.0, what CI uses) and the
+  tree-sitter CLI come from pixi on every machine, and Node.js is set by
+  `NODE_VERSION`. To upgrade,
   change `packages.txt` and rerun. Projects can still pick their own Node with
   `.nvmrc`. On Linux, `HCLOUD_VERSION` and
   `CLOUDFLARED_VERSION` set what a machine without them installs; one that

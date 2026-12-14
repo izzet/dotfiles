@@ -237,6 +237,19 @@ for mode in --apt --pixi; do
     grep -q 'would run: pixi global install shellcheck=[0-9][0-9.]*$' "$t/sc/out" || fail "shellcheck not pinned from pixi with $mode"
 done
 
+echo "== tree-sitter-cli is pinned from pixi, and a pinned one counts as present"
+mkdir -p "$t/ts/px/bin"
+printf '#!/bin/sh\nexit 0\n' >"$t/ts/px/bin/pixi"
+chmod +x "$t/ts/px/bin/pixi"
+env -i HOME="$t/ts" PIXI_HOME="$t/ts/px" PATH="/usr/bin:/bin" "$repo/install.sh" --apt --dry-run --tags=dev >"$t/ts/out" || fail "tree-sitter-cli dry run"
+grep -q 'would run: pixi global install tree-sitter-cli=[0-9][0-9.]*$' "$t/ts/out" || fail "tree-sitter-cli not pinned from pixi"
+ts_pin=$(grep '^tree-sitter-cli ' packages.txt | grep -o 'tree-sitter-cli=[0-9.]*' | cut -d= -f2)
+[ -n "$ts_pin" ] || fail "tree-sitter-cli row has no pinned version"
+mkdir -p "$t/ts/px/envs/tree-sitter-cli/conda-meta"
+echo '{}' >"$t/ts/px/envs/tree-sitter-cli/conda-meta/tree-sitter-cli-$ts_pin-h0_0.json"
+env -i HOME="$t/ts" PIXI_HOME="$t/ts/px" PATH="/usr/bin:/bin" "$repo/install.sh" --apt --dry-run --tags=dev >"$t/ts/out2" || fail "tree-sitter-cli present dry run"
+grep -qx "present: tree-sitter-cli=$ts_pin" "$t/ts/out2" || fail "installed pinned tree-sitter-cli not detected"
+
 echo "== clang-tools binaries are detected as present for cpp tag"
 mkdir -p "$t/cpp/px/bin"
 printf '#!/bin/sh\nexit 0\n' >"$t/cpp/px/bin/pixi"
