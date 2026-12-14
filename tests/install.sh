@@ -256,7 +256,12 @@ printf '#!/bin/sh
 exit 0
 ' >"$t/gv/px/bin/pixi"
 chmod +x "$t/gv/px/bin/pixi"
-env -i HOME="$t/gv" PIXI_HOME="$t/gv/px" PATH="/usr/bin:/bin" "$repo/install.sh" --pixi --dry-run --tags=dev >"$t/gv/out" || fail "graphviz dry run"
+# A host may have dot in /usr/bin, so the missing case swaps in a command no host has.
+mkdir -p "$t/gv/repo"
+cp install.sh "$t/gv/repo/"
+grep '^graphviz ' packages.txt | sed 's/unless:dot/unless:nonexistent_dot_cmd/' >"$t/gv/repo/packages.txt"
+[ "$(wc -l <"$t/gv/repo/packages.txt")" = 1 ] || fail "expected one graphviz row in packages.txt"
+env -i HOME="$t/gv" PIXI_HOME="$t/gv/px" PATH="/usr/bin:/bin" "$t/gv/repo/install.sh" --pixi --dry-run --tags=dev >"$t/gv/out" || fail "graphviz dry run"
 grep -q 'would run: pixi global install graphviz$' "$t/gv/out" || fail "graphviz not installed from pixi"
 printf '#!/bin/sh
 exit 0
