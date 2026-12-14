@@ -157,6 +157,14 @@ function claude_settings_effort(cwd, home, mid,    nfiles, files, i, raw, svals,
   return ""
 }
 
+# Which agy limit set a quota bucket id belongs to: "gemini", "3p" (Claude
+# and GPT models) or "" when the id names neither.
+function quota_family(id) {
+  if (id ~ /^gemini/) return "gemini"
+  if (id ~ /^(3p|claude|gpt|openai)/) return "3p"
+  return ""
+}
+
 function round_int(x) {
   if (x == "" || x !~ /^-?[0-9]+(\.[0-9]+)?$/) return ""
   return int(x + 0.5)
@@ -187,8 +195,26 @@ END {
   fh_pct = round_int(vals["rate_limits.five_hour.used_percentage"])
   sd_pct = round_int(vals["rate_limits.seven_day.used_percentage"])
 
-  # Agy quota buckets: quota.<bucket_id>.remaining_fraction. The first matching
-  # bucket in payload order wins, so every awk and platform picks the same one.
+  # Agy quota buckets: quota.<bucket_id>.remaining_fraction. Agy keeps a separate
+  # set of limits for Gemini models and for Claude and GPT models (bucket ids such
+  # as gemini-5h and 3p-5h), so use the set of the model in use; showing the
+  # other one reports a limit this model does not draw from. With no known set,
+  # or a model that names neither, the first matching bucket in payload order wins, so
+  # every awk and platform picks the same one.
+  lmodel = tolower(model)
+  qfam = ""
+  if (lmodel ~ /(gemini|orchestrator)/) qfam = "gemini"
+  else if (lmodel ~ /(claude|opus|sonnet|haiku|gpt|openai)/) qfam = "3p"
+  qknown = 0
+  for (qi = 1; qi <= nq; qi++) {
+    k = qorder[qi]
+    if (k ~ /^quota\.[^.]+\.remaining_fraction$/) {
+      bid = k
+      sub(/^quota\./, "", bid)
+      sub(/\.remaining_fraction$/, "", bid)
+      if (quota_family(tolower(bid)) != "") qknown = 1
+    }
+  }
   has_quota = 0
   for (qi = 1; qi <= nq; qi++) {
     k = qorder[qi]
@@ -197,6 +223,7 @@ END {
       bid = k
       sub(/^quota\./, "", bid)
       sub(/\.remaining_fraction$/, "", bid)
+      if (qfam != "" && qknown && quota_family(tolower(bid)) != qfam) continue
       if (vals["quota." bid ".disabled"] == "true") continue
       rem = vals[k] + 0
       used = int((1.0 - rem) * 100 + 0.5)

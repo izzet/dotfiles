@@ -102,6 +102,11 @@ case_ claude-no-workspace-uses-pwd CLAUDECODE=1 '{'"$OPUS"',"cost":{"total_cost_
 case_ agy-basic X=1 '{"model":{"display_name":"Gemini 3 Pro"},"cycle_mode":"plan","workspace":{"current_dir":"'"$D"'"},"sandbox":{"enabled":true},"subagents":[{"a":1},{"b":2}],"task_count":3,"cost":{"total_usd":0.5},"quota":{"gemini_5h":{"remaining_fraction":0.8},"gemini_weekly":{"remaining_fraction":0.35}}}'
 case_ agy-multi-5h X=1 '{"model":{"display_name":"Gemini 3 Pro"},"cycle_mode":"auto","workspace":{"current_dir":"'"$D"'"},"quota":{"gemini_5h":{"remaining_fraction":0.9},"claude_5h":{"remaining_fraction":0.2},"other_5h":{"remaining_fraction":0.55},"gemini_weekly":{"remaining_fraction":0.4},"claude_weekly":{"remaining_fraction":0.1}}}'
 case_ agy-disabled-bucket X=1 '{"model":{"display_name":"G"},"workspace":{"current_dir":"'"$D"'"},"quota":{"a_5h":{"remaining_fraction":0.1,"disabled":true},"b_5h":{"remaining_fraction":0.7}}}'
+# Agy keeps separate limits for Gemini and for Claude and GPT models: use the active model's.
+case_ agy-gemini-model-gemini-limits X=1 '{"model":{"display_name":"Gemini 4 Neon (High)"},"workspace":{"current_dir":"'"$D"'"},"quota":{"3p-weekly":{"remaining_fraction":1},"3p-5h":{"remaining_fraction":1},"gemini-weekly":{"remaining_fraction":0.2},"gemini-5h":{"remaining_fraction":0.73}}}'
+case_ agy-claude-model-3p-limits X=1 '{"model":{"display_name":"Claude Opus 5.5"},"workspace":{"current_dir":"'"$D"'"},"quota":{"gemini-weekly":{"remaining_fraction":0.2},"gemini-5h":{"remaining_fraction":0.73},"3p-weekly":{"remaining_fraction":0.9},"3p-5h":{"remaining_fraction":0.6}}}'
+case_ agy-model-without-its-limits X=1 '{"model":{"display_name":"Gemini 4 Neon (High)"},"workspace":{"current_dir":"'"$D"'"},"quota":{"3p-weekly":{"remaining_fraction":1},"3p-5h":{"remaining_fraction":1}}}'
+case_ agy-unknown-bucket-ids X=1 '{"model":{"display_name":"Gemini 4 Neon (High)"},"workspace":{"current_dir":"'"$D"'"},"quota":{"pro-5h":{"remaining_fraction":0.5}}}'
 case_ agy-vcs-given X=1 '{"model":{"display_name":"G"},"workspace":{"current_dir":"'"$P"'"},"vcs":{"branch":"given-branch","dirty":true},"cost":{"total_usd":2}}'
 case_ empty-input X=1 ''
 case_ garbage-input X=1 'not json'

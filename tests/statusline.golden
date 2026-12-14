@@ -82,6 +82,22 @@ Opus 5.5 (high) M-BM-7 ~/P/demo M-BM-7 feat/x M-BM-7 $10.00
 ^[[1;36mG^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/demo^[[0m^[[90m M-BM-7 ^[[0m^[[32mfeat/x^[[0m^[[90m M-BM-7 ^[[0m^[[90m5h 30%^[[0m
 [exit=0]
 --hash-- 9fc6734372e44833
+== agy-gemini-model-gemini-limits
+^[[1;36mGemini 4 Neon (High)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/demo^[[0m^[[90m M-BM-7 ^[[0m^[[32mfeat/x^[[0m^[[90m M-BM-7 ^[[0m^[[90m5h 27%^[[0m^[[90m M-BM-7 ^[[0m^[[33m7d 80%^[[0m
+[exit=0]
+--hash-- e38ca30bd338e587
+== agy-claude-model-3p-limits
+^[[1;36mClaude Opus 5.5^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/demo^[[0m^[[90m M-BM-7 ^[[0m^[[32mfeat/x^[[0m^[[90m M-BM-7 ^[[0m^[[90m5h 40%^[[0m^[[90m M-BM-7 ^[[0m^[[90m7d 10%^[[0m
+[exit=0]
+--hash-- 193418900c62437a
+== agy-model-without-its-limits
+^[[1;36mGemini 4 Neon (High)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/demo^[[0m^[[90m M-BM-7 ^[[0m^[[32mfeat/x^[[0m
+[exit=0]
+--hash-- 5325a078a741e4c6
+== agy-unknown-bucket-ids
+^[[1;36mGemini 4 Neon (High)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/demo^[[0m^[[90m M-BM-7 ^[[0m^[[32mfeat/x^[[0m^[[90m M-BM-7 ^[[0m^[[90m5h 50%^[[0m
+[exit=0]
+--hash-- 2198795014cb328d
 == agy-vcs-given
 ^[[1;36mG^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/plain^[[0m^[[90m M-BM-7 ^[[0m^[[33mgiven-branch*^[[0m^[[90m M-BM-7 ^[[0m^[[35m$2.00^[[0m
 [exit=0]
