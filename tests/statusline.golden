@@ -30,6 +30,30 @@
 ^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/uni^[[0m^[[90m M-BM-7 ^[[0m^[[32mfeat/M-CM-<nM-CM-/-M-CM-)^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.01^[[0m
 [exit=0]
 --hash-- d585393070a96977
+== claude-detached-head
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/detached^[[0m^[[90m M-BM-7 ^[[0m^[[32mb28f698^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.01^[[0m
+[exit=0]
+--hash-- 41c59168f949f651
+== claude-detached-head-dirty
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/detached-dirty^[[0m^[[90m M-BM-7 ^[[0m^[[33mb28f698*^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.01^[[0m
+[exit=0]
+--hash-- 2d8559a858631faa
+== claude-staged-only
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/staged^[[0m^[[90m M-BM-7 ^[[0m^[[33mmain*^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.01^[[0m
+[exit=0]
+--hash-- 093e81a7398d79d7
+== claude-cost-backslash
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/plain^[[0m^[[90m M-BM-7 ^[[0m^[[35m$5.00^[[0m
+[exit=0]
+--hash-- f188fc3bd0ee7783
+== claude-trailing-newlines
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/plain^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.50^[[0m
+[exit=0]
+--hash-- b6cead1353b2a360
+== claude-trailing-crlf
+^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~/P/plain^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.50^[[0m
+[exit=0]
+--hash-- b6cead1353b2a360
 == claude-home
 ^[[1;36mOpus 5.5 (high)^[[0m^[[90m M-BM-7 ^[[0m^[[34m~^[[0m^[[90m M-BM-7 ^[[0m^[[35m$0.01^[[0m
 [exit=0]
