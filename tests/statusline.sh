@@ -28,11 +28,13 @@ rm -rf "$work"
 mkdir -p "$HOME/.claude" "$HOME/Projects/plain" "$HOME/Projects/with space/.hidden/deep" \
     "$HOME/.config/some-app/x" "$HOME/Projects/ünï/日本"
 
-# name branch: a one-commit repository on that branch.
+# name branch: a one-commit repository on that branch. The dates are fixed so a
+# detached HEAD shows the same commit everywhere.
 mkrepo() {
     mkdir -p "$HOME/Projects/$1"
     (
         cd "$HOME/Projects/$1" || exit 1
+        export GIT_AUTHOR_DATE='2026-01-01T00:00:00Z' GIT_COMMITTER_DATE='2026-01-01T00:00:00Z'
         git init -q -b "$2" &&
             git config user.email a@b.c && git config user.name n && git config core.autocrlf false &&
             printf 'a\n' >f && git add f && git commit -q -m c
@@ -42,6 +44,14 @@ mkrepo demo feat/x
 mkrepo dirty main
 printf 'b\n' >>"$HOME/Projects/dirty/f"
 mkrepo uni "feat/ünï-é"
+mkrepo detached main
+git -C "$HOME/Projects/detached" checkout -q --detach
+mkrepo detached-dirty main
+git -C "$HOME/Projects/detached-dirty" checkout -q --detach
+printf 'b\n' >>"$HOME/Projects/detached-dirty/f"
+mkrepo staged main
+printf 'b\n' >"$HOME/Projects/staged/g"
+git -C "$HOME/Projects/staged" add g
 
 cat >"$HOME/.claude/settings.json" <<'EOF'
 {"effortLevel":"high","modelSettings":{"claude-sonnet-5-5":{"effortLevel":"medium"},"claude-opus-5":{"effortLevel":"low"}}}
@@ -75,6 +85,7 @@ D=$(pj "$HOME/Projects/demo") Y=$(pj "$HOME/Projects/dirty") U=$(pj "$HOME/Proje
 P=$(pj "$HOME/Projects/plain") T=$(pj "$HOME/t1.jsonl") H=$(pj "$HOME")
 SP=$(pj "$HOME/Projects/with space/.hidden/deep") DOT=$(pj "$HOME/.config/some-app/x")
 UD=$(pj "$HOME/Projects/ünï/日本")
+DT=$(pj "$HOME/Projects/detached") DTD=$(pj "$HOME/Projects/detached-dirty") ST=$(pj "$HOME/Projects/staged")
 OPUS='"model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"}'
 
 cd "$HOME/Projects/plain" || exit 1
@@ -87,6 +98,15 @@ case_ claude-dated-id X=1 '{"model":{"id":"claude-sonnet-5-5-20260101","display_
 case_ claude-1m-suffix X=1 '{"model":{"id":"claude-opus-5[1m]","display_name":"Opus 5"},"workspace":{"current_dir":"'"$P"'"},"cost":{"total_cost_usd":3}}'
 case_ claude-env-effort CLAUDE_CODE_EFFORT_LEVEL=xhigh '{'"$OPUS"',"workspace":{"current_dir":"'"$P"'"},"cost":{"total_cost_usd":3}}'
 case_ claude-unicode-branch X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$U"'"},"cost":{"total_cost_usd":0.01}}'
+# A detached HEAD shows the short commit; staged changes alone mark the branch dirty.
+case_ claude-detached-head X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$DT"'"},"cost":{"total_cost_usd":0.01}}'
+case_ claude-detached-head-dirty X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$DTD"'"},"cost":{"total_cost_usd":0.01}}'
+case_ claude-staged-only X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$ST"'"},"cost":{"total_cost_usd":0.01}}'
+# A cost with a backslash goes through awk -v, which expands \t: shown as $5.00.
+case_ claude-cost-backslash X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$P"'"},"cost":{"total_cost_usd":"\\t5"}}'
+# Blank lines or a CRLF after the payload change nothing.
+case_ claude-trailing-newlines X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$P"'"},"cost":{"total_cost_usd":0.5}}'$'\n\n\n'
+case_ claude-trailing-crlf X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$P"'"},"cost":{"total_cost_usd":0.5}}'$'\r\n'
 case_ claude-home X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$H"'"},"cost":{"total_cost_usd":0.01}}'
 case_ claude-no-color NO_COLOR=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$D"'"},"cost":{"total_cost_usd":9.999}}'
 case_ claude-rate-high X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$D"'"},"rate_limits":{"five_hour":{"used_percentage":91.5},"seven_day":{"used_percentage":60}},"context_window":{"used_percentage":59.5}}'
