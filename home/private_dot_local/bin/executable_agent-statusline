@@ -13,13 +13,14 @@ esac
 use_color=1
 [[ -n "${NO_COLOR+x}" ]] && use_color=0
 
-input=$(cat)
+# Every $(...) forks, and a fork costs about 15 ms under Git Bash, so the code
+# below builds strings in variables and lets the one awk pass do the arithmetic.
 
-# Parse JSON payload via awk and emit \x1f-separated fields:
+# Parse the JSON payload on stdin via awk and emit \x1f-separated fields:
 #   model, effort, cycle_mode, cwd, vcs_branch, vcs_dirty, worktree_branch,
-#   ctx_pct, fh_pct, sd_pct, added, removed, cost, sandbox, sub_count,
-#   task_count, is_claude, transcript_path, settings_effort
-parsed=$(printf '%s' "$input" | awk -v home="$HOME" -v pwd_dir="$PWD" -v env_effort="${CLAUDE_CODE_EFFORT_LEVEL:-}" -v env_claude="${CLAUDECODE:-}" '
+#   ctx_pct, fh_pct, sd_pct, added, removed, cost_fmt, cost, sandbox,
+#   sub_count, task_count, is_claude, transcript_path, settings_effort
+parsed=$(awk -v home="$HOME" -v pwd_dir="$PWD" -v env_effort="${CLAUDE_CODE_EFFORT_LEVEL:-}" -v env_claude="${CLAUDECODE:-}" '
 function next_tok(    c, s, esc) {
   while (pos <= len) {
     c = substr(buf, pos, 1)
@@ -173,6 +174,8 @@ function round_int(x) {
 BEGIN { buf = "" }
 { buf = buf (NR > 1 ? "\n" : "") $0 }
 END {
+  # The payload used to arrive through $(cat), which drops trailing newlines.
+  sub(/\n+$/, "", buf)
   parse_json(buf, vals)
   nq = nkeys
   for (qi = 1; qi <= nq; qi++) qorder[qi] = korder[qi]
@@ -238,6 +241,14 @@ END {
   added = (vals["cost.total_lines_added"] != "" ? vals["cost.total_lines_added"] : 0)
   removed = (vals["cost.total_lines_removed"] != "" ? vals["cost.total_lines_removed"] : 0)
   cost = (vals["cost.total_cost_usd"] != "" ? vals["cost.total_cost_usd"] : vals["cost.total_usd"])
+  # Format the cost here rather than in two more awk runs. Bash reads only up to
+  # the first newline, so use that much of it. A backslash would be expanded by
+  # awk -v, so "?" sends that rare value down the old path.
+  cost_fmt = cost
+  sub(/\n.*/, "", cost_fmt)
+  if (index(cost_fmt, "\\")) cost_fmt = "?"
+  else if (cost_fmt != "" && cost_fmt + 0 > 0) cost_fmt = sprintf("$%.2f", cost_fmt + 0)
+  else cost_fmt = ""
   sandbox = vals["sandbox.enabled"]
   sub_count = (vals["sub_count"] != "" ? vals["sub_count"] : 0)
   task_count = (vals["task_count"] != "" ? vals["task_count"] : 0)
@@ -254,15 +265,15 @@ END {
     settings_effort = claude_settings_effort((cwd != "" ? cwd : pwd_dir), home, vals["model.id"])
   }
 
-  printf "%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\n", \
+  printf "%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\n", \
     model, effort, cycle_mode, cwd, vcs_branch, vcs_dirty, worktree_branch, \
-    ctx_pct, fh_pct, sd_pct, added, removed, cost, sandbox, sub_count, task_count, \
+    ctx_pct, fh_pct, sd_pct, added, removed, cost_fmt, cost, sandbox, sub_count, task_count, \
     is_claude, transcript_path, settings_effort
 }
 ')
 
 IFS=$'\x1f' read -r model effort cycle_mode cwd vcs_branch vcs_dirty worktree_branch \
-  ctx_pct fh_pct sd_pct added removed cost sandbox sub_count task_count \
+  ctx_pct fh_pct sd_pct added removed cost_fmt cost sandbox sub_count task_count \
   is_claude transcript_path settings_effort <<<"$parsed"
 
 # Claude Code statusLine JSON does not expose active effort yet; resolve from
@@ -293,42 +304,84 @@ if [[ -z "$effort" && "$is_claude" == "1" ]]; then
   fi
 fi
 
+# The helpers below return their result in REPLY instead of printing it, so
+# callers need no $(...). They drop trailing newlines as $(...) did.
+strip_reply() {
+  while [[ "$REPLY" == *$'\n' ]]; do REPLY="${REPLY%$'\n'}"; done
+}
+
 color() {
   local code="$1" text="$2"
+  REPLY=""
   if [[ -z "$text" ]]; then
-    return
+    return 0
   fi
   if ((use_color)); then
-    printf '\033[%sm%s\033[0m' "$code" "$text"
+    printf -v REPLY '\033[%sm%s\033[0m' "$code" "$text"
   else
-    printf '%s' "$text"
+    REPLY="$text"
+    strip_reply
   fi
 }
 
+# Color the text and add it to the status line.
+part() {
+  color "$1" "$2"
+  parts+=("$REPLY")
+}
+
 norm_win_path() {
-  local p="${1//\\//}"
-  if [[ "$p" =~ ^([A-Za-z]):(/.*)?$ ]]; then
+  REPLY="${1//\\//}"
+  if [[ "$REPLY" =~ ^([A-Za-z]):(/.*)?$ ]]; then
     local drive="${BASH_REMATCH[1],,}"
-    p="/${drive}${BASH_REMATCH[2]}"
+    REPLY="/${drive}${BASH_REMATCH[2]}"
   fi
-  printf '%s' "$p"
+  strip_reply
+}
+
+# $HOME as cygpath -m prints it, or $HOME where there is no cygpath. A plain
+# /c/Users/name directory converts to C:/Users/name, so skip running cygpath for
+# one. Anything cygpath might rewrite goes to cygpath: "." or "..", characters
+# Windows does not allow or that are not printable ASCII, a link in the path
+# (cygpath resolves it), or a path that is not a directory (cygpath may add .exe).
+home_win_path() {
+  REPLY="$HOME"
+  command -v cygpath >/dev/null 2>&1 || return 0
+  if [[ "$HOME" =~ ^/([A-Za-z])((/[^/]+)+)$ && -d "$HOME" &&
+    "$HOME" != *[^\ -~]* && "$HOME" != *[\\:\*\?\"\<\>\|]* &&
+    "$HOME/" != */./* && "$HOME/" != */../* ]]; then
+    local drive="${BASH_REMATCH[1]}" rest="${BASH_REMATCH[2]}" sub="" seg
+    local -a segs
+    if [[ "/$drive" -ef "${drive^^}:/" ]]; then
+      IFS=/ read -ra segs <<<"${rest#/}"
+      for seg in "${segs[@]}"; do
+        sub+="/$seg"
+        [[ -L "/$drive$sub" ]] && break
+      done
+      if [[ "$sub" == "$rest" && ! -L "/$drive$sub" ]]; then
+        REPLY="${drive^^}:$rest"
+        return 0
+      fi
+    fi
+  fi
+  REPLY=$(cygpath -m "$HOME" 2>/dev/null || printf '%s' "$HOME")
 }
 
 shorten_path() {
   local raw="$1"
-  [[ -z "$raw" ]] && return
+  REPLY=""
+  [[ -z "$raw" ]] && return 0
   local p_slash="${raw//\\//}"
-  local home_raw="$HOME"
-  if command -v cygpath >/dev/null 2>&1; then
-    home_raw=$(cygpath -m "$HOME" 2>/dev/null || printf '%s' "$HOME")
-  fi
   local p_norm home_norm
-  p_norm=$(norm_win_path "$p_slash")
-  home_norm=$(norm_win_path "$home_raw")
+  norm_win_path "$p_slash"
+  p_norm="$REPLY"
+  home_win_path
+  norm_win_path "$REPLY"
+  home_norm="$REPLY"
 
   if [[ "$p_norm" == "$home_norm" ]]; then
-    printf '~'
-    return
+    REPLY='~'
+    return 0
   fi
 
   local prefix="" rest="$p_slash"
@@ -348,8 +401,9 @@ shorten_path() {
   read -ra segs <<<"$rest"
   local n=${#segs[@]}
   if ((n == 0)); then
-    printf '%s' "${prefix:-/}"
-    return
+    REPLY="${prefix:-/}"
+    strip_reply
+    return 0
   fi
 
   local out="" i seg
@@ -363,7 +417,8 @@ shorten_path() {
     fi
   done
   out+="${segs[n - 1]}"
-  printf '%s%s' "$prefix" "$out"
+  REPLY="$prefix$out"
+  strip_reply
 }
 
 parts=()
@@ -377,19 +432,20 @@ if [[ -n "$effort" ]]; then
     model="$model ($effort)"
   fi
 fi
-parts+=("$(color '1;36' "$model")")
+part '1;36' "$model"
 
 if [[ -n "$cycle_mode" ]]; then
   mode_color="36"
   [[ "$cycle_mode" == "auto" ]] && mode_color="33"
   [[ "$cycle_mode" == "plan" ]] && mode_color="35"
-  parts+=("$(color "$mode_color" "$cycle_mode")")
+  part "$mode_color" "$cycle_mode"
 fi
 
 # 2. Directory (fish-style)
 [[ -z "$cwd" ]] && cwd="$PWD"
 cwd="${cwd//\\//}"
-parts+=("$(color '34' "$(shorten_path "$cwd")")")
+shorten_path "$cwd"
+part '34' "$REPLY"
 
 # 3. Git branch + dirty + diff stats
 branch="${vcs_branch:-$worktree_branch}"
@@ -397,8 +453,19 @@ dirty=0
 [[ "$vcs_dirty" == "true" ]] && dirty=1
 
 if [[ -z "$branch" && -d "$cwd" ]]; then
-  if branch=$(git -C "$cwd" symbolic-ref --short HEAD 2>/dev/null || git -C "$cwd" rev-parse --short HEAD 2>/dev/null); then
-    if [[ -n "$(git -C "$cwd" status --porcelain -uno 2>/dev/null)" ]]; then
+  # Both git calls share one subshell: the branch, then \x1f (which neither a
+  # branch name nor porcelain output can hold), then any tracked changes. No \x1f
+  # means there is no branch or commit to show.
+  git_out=$(
+    git -C "$cwd" symbolic-ref --short HEAD 2>/dev/null || git -C "$cwd" rev-parse --short HEAD 2>/dev/null || exit
+    printf '\037'
+    exec git -C "$cwd" status --porcelain -uno 2>/dev/null
+  ) || true
+  if [[ "$git_out" == *$'\037'* ]]; then
+    REPLY="${git_out%%$'\037'*}"
+    strip_reply
+    branch="$REPLY"
+    if [[ -n "${git_out#*$'\037'}" ]]; then
       dirty=1
     fi
   else
@@ -408,21 +475,21 @@ fi
 
 if [[ -n "$branch" ]]; then
   if ((dirty)); then
-    parts+=("$(color '33' "${branch}*")")
+    part '33' "${branch}*"
   else
-    parts+=("$(color '32' "$branch")")
+    part '32' "$branch"
   fi
 fi
 
 if (( ${added:-0} > 0 || ${removed:-0} > 0 )); then
-  parts+=("$(color '90' "+${added}/-${removed}")")
+  part '90' "+${added}/-${removed}"
 fi
 
 # 4. Context usage %
 if [[ -n "$ctx_pct" ]]; then
   ctx_color="32"
   ((ctx_pct >= 85)) && ctx_color="31" || { ((ctx_pct >= 60)) && ctx_color="33"; }
-  parts+=("$(color "$ctx_color" "ctx ${ctx_pct}%")")
+  part "$ctx_color" "ctx ${ctx_pct}%"
 fi
 
 # 5. Quota limits (5h & 7d)
@@ -432,28 +499,34 @@ for pair in "5h:$fh_pct" "7d:$sd_pct"; do
   if [[ -n "$val" ]]; then
     win_color="90"
     ((val >= 85)) && win_color="31" || { ((val >= 60)) && win_color="33"; }
-    parts+=("$(color "$win_color" "${lbl} ${val}%")")
+    part "$win_color" "${lbl} ${val}%"
   fi
 done
 
 # 6. Agy extras
 if [[ "$sandbox" == "true" ]]; then
-  parts+=("$(color '33' "sandbox")")
+  part '33' "sandbox"
 fi
 if (( ${sub_count:-0} > 0 )); then
-  parts+=("$(color '90' "${sub_count} sub")")
+  part '90' "${sub_count} sub"
 fi
 if (( ${task_count:-0} > 0 )); then
-  parts+=("$(color '90' "${task_count} tasks")")
+  part '90' "${task_count} tasks"
 fi
 
-# 7. Session cost (last)
-if [[ -n "$cost" ]] && awk -v c="$cost" 'BEGIN { exit !(c + 0 > 0) }'; then
-  formatted_cost=$(awk -v c="$cost" 'BEGIN { printf "$%.2f", c + 0 }')
-  parts+=("$(color '35' "$formatted_cost")")
+# 7. Session cost (last). awk formatted it, or left "?" for this slower path.
+if [[ "$cost_fmt" == "?" ]]; then
+  cost_fmt=""
+  if [[ -n "$cost" ]] && awk -v c="$cost" 'BEGIN { exit !(c + 0 > 0) }'; then
+    cost_fmt=$(awk -v c="$cost" 'BEGIN { printf "$%.2f", c + 0 }')
+  fi
+fi
+if [[ -n "$cost_fmt" ]]; then
+  part '35' "$cost_fmt"
 fi
 
-sep=$(color '90' ' · ')
+color '90' ' · '
+sep="$REPLY"
 out=""
 for i in "${!parts[@]}"; do
   ((i > 0)) && out+="$sep"
