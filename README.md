@@ -127,7 +127,10 @@ avoid repeating tags on a machine.
   install tools through this repo instead of by hand. Edit the template, not the
   copies. Claude Code's user-level file is still `CLAUDE.md` (its docs list no
   user-level `AGENTS.md`). `AGENTS.md` in this repo's root is for agents working
-  on the repo; Claude Code reads it directly from v2.1.277.
+  on the repo; Claude Code reads it directly from v2.1.277. If the machine has a
+  `~/AGENTS.md` (a hosting platform's notes about itself, say), the text also
+  points agents to it. Apply replaces a symlink at an agent's global path with
+  the file, so without that line the platform's notes would drop out of sight.
 
 ## Not tracked
 
