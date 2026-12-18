@@ -45,6 +45,21 @@ if have chezmoi; then
     if grep -q 'install.ps1' "$t/dot/.claude/CLAUDE.md"; then fail "Windows install command in Linux instructions"; fi
     grep -q "dotfiles repo at .*/$(basename "$repo")," "$t/dot/.claude/CLAUDE.md" || fail "instructions do not name this repo"
     if grep -q '{{' "$t/dot/.claude/CLAUDE.md"; then fail "unrendered template in the instructions"; fi
+    if grep -q 'AGENTS.md' "$t/dot/.claude/CLAUDE.md"; then fail "machine notes mentioned in a home without ~/AGENTS.md"; fi
+
+    echo "== a machine with its own ~/AGENTS.md is pointed at it"
+    # A real file and a symlink to it, which is how a hosting platform may do it.
+    mkdir -p "$t/dot3/.claude" "$t/dot3/.codex"
+    echo "notes of this machine" >"$t/dot3/AGENTS.md"
+    ln -s "$t/dot3/AGENTS.md" "$t/dot3/.claude/CLAUDE.md"
+    ln -s "$t/dot3/AGENTS.md" "$t/dot3/.codex/AGENTS.md"
+    env -i HOME="$t/dot3" PATH="$PATH" chezmoi apply --source "$repo"
+    for f in .claude/CLAUDE.md .codex/AGENTS.md .gemini/AGENTS.md .config/opencode/AGENTS.md .pi/agent/AGENTS.md; do
+        [ ! -L "$t/dot3/$f" ] || fail "$f is still a symlink"
+        grep -q 'notes of its own in `~/AGENTS.md`' "$t/dot3/$f" || fail "$f does not point at ~/AGENTS.md"
+    done
+    [ "$(cat "$t/dot3/AGENTS.md")" = "notes of this machine" ] || fail "the home AGENTS.md was changed"
+    [ -z "$(tail -c 1 "$t/dot3/.claude/CLAUDE.md")" ] || fail "instructions do not end with a newline"
 
     echo "== chezmoi modify scripts keep existing settings"
     mkdir -p "$t/dot2/.claude" "$t/dot2/.codex" "$t/dot2/.gemini/antigravity-cli" "$t/dot2/.config/herdr"
