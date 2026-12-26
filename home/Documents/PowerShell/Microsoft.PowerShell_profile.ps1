@@ -30,6 +30,12 @@ if (Get-Command nvim -ErrorAction SilentlyContinue) {
     Set-Alias -Name vi -Value nvim
 }
 
+# Scoop points bat at its own copy of the config; read the one chezmoi writes.
+if (-not $env:BAT_CONFIG_PATH -and $env:APPDATA) {
+    $batConfig = Join-Path $env:APPDATA 'bat\config'
+    if (Test-Path $batConfig) { $env:BAT_CONFIG_PATH = $batConfig }
+}
+
 # Node versions and directory jumping, where installed
 if (Get-Command fnm -ErrorAction SilentlyContinue) {
     fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression

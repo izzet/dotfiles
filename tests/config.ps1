@@ -65,6 +65,13 @@ try {
         '$env:ENV_LOCAL_RAN = "1"' | Set-Content -Path (Join-Path $cfgHome '.powershell.env.local.ps1') -Encoding UTF8
         '$env:PROFILE_LOCAL_RAN = "1"' | Set-Content -Path (Join-Path $cfgHome '.powershell.local.ps1') -Encoding UTF8
 
+        # The profile points bat at the config chezmoi writes.
+        $batCfg = Join-Path $env:APPDATA 'bat\config'
+        New-Item -ItemType Directory -Force -Path (Split-Path $batCfg) | Out-Null
+        '--theme="Catppuccin Mocha"' | Set-Content -Path $batCfg -Encoding ASCII
+
+        $savedBatConfig = $env:BAT_CONFIG_PATH
+        $env:BAT_CONFIG_PATH = $null
         $savedPath = $env:PATH
         try {
             $env:PATH = "$profBin;$env:SystemRoot\System32;$env:SystemRoot"
@@ -77,11 +84,13 @@ if (`$env:ZOXIDE_MOCK_RAN -ne '1') { exit 12 }
 if (`$env:ENV_LOCAL_RAN -ne '1') { exit 13 }
 if (`$env:PROFILE_LOCAL_RAN -ne '1') { exit 14 }
 if (-not (Get-Alias vim -ErrorAction SilentlyContinue)) { exit 15 }
+if (`$env:BAT_CONFIG_PATH -ne '$batCfg') { exit 16 }
 "@
             $profOut = (& $psExe -NoProfile -Command $profCheck 2>&1 | Out-String).Trim()
             if ($LASTEXITCODE -ne 0) { Fail "PowerShell profile execution failed (exit $LASTEXITCODE): $profOut" }
         } finally {
             $env:PATH = $savedPath
+            $env:BAT_CONFIG_PATH = $savedBatConfig
         }
     } finally {
         $env:HOME = $savedHome
