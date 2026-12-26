@@ -37,6 +37,10 @@ if have zsh; then
     fi
     env -i HOME="$t/dot" PATH="$PATH" TERM=dumb zsh -ic "bindkey '^[[1;5D'; bindkey '^[[1;5C'" >"$t/keys" 2>/dev/null
     grep -q ' backward-word$' "$t/keys" && grep -q ' forward-word$' "$t/keys" || fail "Ctrl-arrow bindings"
+    env -i HOME="$t/dot" PATH="$PATH" TERM=dumb zsh -ic "bindkey '^[[3~'; bindkey '^[[3;5~'; bindkey '^[[H'; bindkey '^[[F'" >"$t/nav" 2>/dev/null
+    grep -q ' delete-char$' "$t/nav" && grep -q ' kill-word$' "$t/nav" &&
+        grep -q ' beginning-of-line$' "$t/nav" && grep -q ' end-of-line$' "$t/nav" ||
+        fail "Delete/Home/End bindings"
     mkdir -p "$t/lmod/init"
     printf 'module() { echo "mod:$*"; }\n' >"$t/lmod/init/zsh"
     mod_out=$(env -i HOME="$t/dot" PATH="$PATH" LMOD_PKG="$t/lmod" TERM=dumb zsh -ic "module avail" 2>/dev/null)

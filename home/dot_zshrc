@@ -23,9 +23,19 @@ compinit
 
 # Keybindings
 bindkey -e
-bindkey '^[[1;5D' backward-word  # Ctrl-Left
-bindkey '^[[1;5C' forward-word   # Ctrl-Right
-bindkey '^H' backward-kill-word  # Ctrl-Backspace (plain Backspace sends ^?)
+bindkey '^[[1;5D' backward-word       # Ctrl-Left
+bindkey '^[[1;5C' forward-word        # Ctrl-Right
+bindkey '^H'      backward-kill-word  # Ctrl-Backspace (plain Backspace sends ^?)
+bindkey '^[[3~'   delete-char         # Delete
+bindkey '^[[3;5~' kill-word           # Ctrl-Delete
+for _k in '^[[H' '^[[1~' '^[OH'; do bindkey "$_k" beginning-of-line; done  # Home
+for _k in '^[[F' '^[[4~' '^[OF'; do bindkey "$_k" end-of-line; done        # End
+unset _k
+if zmodload zsh/terminfo 2>/dev/null; then
+  [[ -n ${terminfo[kdch1]:-} ]] && bindkey "${terminfo[kdch1]}" delete-char
+  [[ -n ${terminfo[khome]:-} ]] && bindkey "${terminfo[khome]}" beginning-of-line
+  [[ -n ${terminfo[kend]:-} ]]  && bindkey "${terminfo[kend]}"  end-of-line
+fi
 
 # Prompt
 autoload -Uz colors
