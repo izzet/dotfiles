@@ -33,6 +33,9 @@ try {
         Copy-Item (Join-Path $repo 'home\dot_gitconfig') (Join-Path $cfgHome '.gitconfig')
         & git config --file (Join-Path $cfgHome '.gitconfig') --list | Out-Null
         if ($LASTEXITCODE -ne 0) { Fail '.gitconfig invalid' }
+        $theme = & git config --file (Join-Path $cfgHome '.gitconfig') delta.syntax-theme
+        $batTheme = Get-Content (Join-Path $repo 'home\.chezmoitemplates\bat-config')
+        if ($batTheme -notcontains "--theme=`"$theme`"") { Fail "bat and delta themes differ: $theme" }
     }
 
     Write-Output '== ssh config parses'

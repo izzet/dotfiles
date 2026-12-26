@@ -56,6 +56,19 @@ if have git; then
     mkdir -p "$t/dot"
     cp home/dot_gitconfig "$t/dot/.gitconfig"
     git config --file "$t/dot/.gitconfig" --list >/dev/null || fail "git config"
+
+    echo "== delta and bat share a theme, and git works without delta"
+    theme=$(git config --file home/dot_gitconfig delta.syntax-theme)
+    grep -qxF -- "--theme=\"$theme\"" home/.chezmoitemplates/bat-config || fail "bat and delta themes differ"
+    # A PATH with sh, cat and less stand-ins but no delta.
+    mkdir "$t/nodelta"
+    printf '#!/bin/sh\nexec /bin/cat\n' >"$t/nodelta/less"
+    printf '#!/bin/sh\nexec /bin/cat "$@"\n' >"$t/nodelta/cat"
+    chmod +x "$t/nodelta/less" "$t/nodelta/cat"
+    for key in core.pager interactive.diffFilter; do
+        got=$(echo through | PATH="$t/nodelta" /bin/sh -c "$(git config --file home/dot_gitconfig "$key")")
+        [ "$got" = through ] || fail "$key without delta: $got"
+    done
 fi
 
 echo "== tmux config loads"

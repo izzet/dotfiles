@@ -41,7 +41,7 @@ alias gs='git status'
 alias gd='git diff'
 alias gl='git log --oneline --graph'
 (( $+commands[fdfind] )) && alias fd='fdfind'
-(( $+commands[batcat] )) && alias bat='batcat'
+(( $+commands[batcat] && ! $+commands[bat] )) && alias bat='batcat'
 alias ..='cd ..'
 alias ...='cd ../..'
 

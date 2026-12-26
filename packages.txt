@@ -36,7 +36,10 @@ ripgrep                  unless:rg                                 scoop:ripgrep
 fd-find                  unless:fd,fdfind                          scoop:fd
 fzf                                                                scoop:fzf
 zoxide                                                             scoop:zoxide
-bat                      unless:bat,batcat                         scoop:bat
+# bat shows files and delta shows diffs, with the same highlighting engine and
+# theme. apt's are too old to have that theme, so Linux takes both from pixi.
+bat                      apt:-  pixi:bat=0.26.1        unless:bat,batcat  scoop:bat
+git-delta                apt:-  pixi:git-delta=0.19.2  unless:delta       scoop:delta
 direnv                                                             scoop:direnv
 jq                                                                 scoop:jq
 htop

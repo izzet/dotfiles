@@ -3,6 +3,7 @@
 .tmux.conf
 .config/nvim
 .config/herdr
+.config/bat
 {{ else -}}
 AppData
 Documents
