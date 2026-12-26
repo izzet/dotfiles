@@ -250,6 +250,26 @@ echo '{}' >"$t/ts/px/envs/tree-sitter-cli/conda-meta/tree-sitter-cli-$ts_pin-h0_
 env -i HOME="$t/ts" PIXI_HOME="$t/ts/px" PATH="/usr/bin:/bin" "$repo/install.sh" --apt --dry-run --tags=dev >"$t/ts/out2" || fail "tree-sitter-cli present dry run"
 grep -qx "present: tree-sitter-cli=$ts_pin" "$t/ts/out2" || fail "installed pinned tree-sitter-cli not detected"
 
+echo "== bat and delta are pinned from pixi, so both have the same theme everywhere"
+mkdir -p "$t/bd/px/bin"
+printf '#!/bin/sh\nexit 0\n' >"$t/bd/px/bin/pixi"
+chmod +x "$t/bd/px/bin/pixi"
+for mode in --apt --pixi; do
+    env -i HOME="$t/bd" PIXI_HOME="$t/bd/px" PATH="/usr/bin:/bin" "$repo/install.sh" "$mode" --dry-run >"$t/bd/out" || fail "bat $mode dry run"
+    for pkg in bat git-delta; do
+        grep -q "would run: pixi global install $pkg=[0-9][0-9.]*\$" "$t/bd/out" || fail "$pkg not pinned from pixi with $mode"
+    done
+done
+for pkg in bat git-delta; do
+    pin=$(grep -o "pixi:$pkg=[0-9.]*" packages.txt | cut -d= -f2)
+    mkdir -p "$t/bd/px/envs/$pkg/conda-meta"
+    echo '{}' >"$t/bd/px/envs/$pkg/conda-meta/$pkg-$pin-h0_0.json"
+done
+env -i HOME="$t/bd" PIXI_HOME="$t/bd/px" PATH="/usr/bin:/bin" "$repo/install.sh" --apt --dry-run >"$t/bd/out2" || fail "bat present dry run"
+for pkg in bat git-delta; do
+    grep -q "^present: $pkg=" "$t/bd/out2" || fail "installed pinned $pkg not detected"
+done
+
 echo "== graphviz is detected by its dot command, and installed from pixi when missing"
 mkdir -p "$t/gv/px/bin" "$t/gv/bin"
 printf '#!/bin/sh

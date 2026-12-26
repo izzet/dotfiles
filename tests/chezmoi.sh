@@ -22,6 +22,7 @@ if have chezmoi; then
     [ -f "$t/dot/.claude/settings.json" ] || fail "claude settings not created in empty home"
     [ -f "$t/dot/.gemini/antigravity-cli/settings.json" ] || fail "agy settings not created in empty home"
     [ -f "$t/dot/.codex/config.toml" ] || fail "codex config not created in empty home"
+    cmp -s home/.chezmoitemplates/bat-config "$t/dot/.config/bat/config" || fail "bat config missing or changed"
     grep -q 'name = "catppuccin"' "$t/dot/.config/herdr/config.toml" || fail "herdr shared theme missing in empty home"
     if grep -q 'keys.command' "$t/dot/.config/herdr/config.toml"; then fail "machine-specific herdr keybindings must not be tracked"; fi
     # Plain files are applied byte for byte.

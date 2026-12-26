@@ -21,7 +21,7 @@ beyond installing chezmoi and cloning:
     ~/.local/bin/chezmoi diff
     ~/.local/bin/chezmoi apply
 
-Applying replaces `~/.zshrc`, `~/.gitconfig`, `~/.ssh/config`, `~/.tmux.conf`
+Applying replaces `~/.zshrc`, `~/.gitconfig`, `~/.ssh/config`, `~/.tmux.conf`, `bat`'s config
 and the Neovim and herdr configs. First move anything this machine needs into
 the local files listed under "Not tracked".
 
@@ -80,6 +80,9 @@ worktrees directory.
 `install.sh` reads `packages.txt`. It uses apt if you have root on Debian or
 Ubuntu, and pixi otherwise; force one with `--apt` or `--pixi`. Running it again
 only installs what is missing and upgrades nothing.
+
+`bat` (files) and `delta` (diffs, and Git's pager) share the Catppuccin Mocha
+theme. Linux takes both from pixi at a pinned version, even where apt has them.
 
     ./install.sh                      # untagged packages only
     ./install.sh --tags=hpc,perf      # plus tagged groups

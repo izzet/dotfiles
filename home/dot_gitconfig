@@ -5,6 +5,18 @@
 	defaultBranch = main
 [core]
 	editor = nvim
+	# delta where it is installed, so git still works before install.sh has run
+	pager = "if command -v delta >/dev/null 2>&1; then delta; else less; fi"
+[interactive]
+	diffFilter = "if command -v delta >/dev/null 2>&1; then delta --color-only; else cat; fi"
+[delta]
+	# The same theme as bat's, set in its config file.
+	syntax-theme = Catppuccin Mocha
+	line-numbers = true
+	navigate = true
+[diff]
+	algorithm = histogram
+	colorMoved = default
 [pull]
 	rebase = true
 [include]

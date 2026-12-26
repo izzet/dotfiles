@@ -52,6 +52,10 @@ try {
             if ($herdrApplied -notmatch 'name = "catppuccin"' -or $herdrApplied -notmatch 'onboarding = false') {
                 Fail 'Windows herdr config.toml missing the shared settings'
             }
+            $batCfg = Join-Path $emptyHome 'AppData\Roaming\bat\config'
+            if (-not (Test-Path $batCfg) -or (Get-Content $batCfg) -notcontains '--theme="Catppuccin Mocha"') {
+                Fail 'Windows bat config missing the shared theme'
+            }
             if ($herdrApplied -match 'keys\.command') {
                 Fail 'machine-specific herdr keybindings must not be tracked'
             }
