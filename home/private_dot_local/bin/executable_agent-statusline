@@ -193,7 +193,8 @@ END {
   for (qi = 1; qi <= nq; qi++) qorder[qi] = korder[qi]
 
   model = (vals["model.display_name"] != "" ? vals["model.display_name"] : (vals["model.id"] != "" ? vals["model.id"] : vals["model"]))
-  effort = vals["model.effort"]
+  effort = vals["effort.level"]  # Claude Code
+  if (effort == "") effort = vals["model.effort"]
   if (effort == "") effort = vals["effort"]
   if (effort == "") effort = vals["effort_level"]
   if (effort == "") effort = vals["reasoning_effort"]
@@ -288,8 +289,9 @@ IFS=$'\x1f' read -r model effort cycle_mode cwd vcs_branch vcs_dirty worktree_br
   ctx_pct fh_pct sd_pct added removed cost_fmt cost sandbox sub_count task_count \
   is_claude transcript_path settings_effort <<<"$parsed"
 
-# Claude Code statusLine JSON does not expose active effort yet; resolve from
-# env override, recent transcript changes (/effort or /model), or settings.json.
+# Without effort in the payload (older Claude Code versions send none), resolve
+# from env override, recent transcript changes (/effort or /model), or
+# settings.json.
 if [[ -z "$effort" && "$is_claude" == "1" ]]; then
   if [[ -n "${CLAUDE_CODE_EFFORT_LEVEL:-}" ]]; then
     effort="$CLAUDE_CODE_EFFORT_LEVEL"
