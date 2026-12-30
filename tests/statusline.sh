@@ -72,13 +72,21 @@ run_sl() {
     esac
 }
 
+sha256_16() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum | cut -c1-16
+    else
+        shasum -a 256 | cut -c1-16
+    fi
+}
+
 # name "ENV=1 ..." payload
 case_() {
     local name=$1 envs=$2 payload=$3 out
     # shellcheck disable=SC2086
     out=$(printf '%s' "$payload" | env $envs bash -c "$(declare -f run_sl); script='$script'; mode='$mode'; launcher='$launcher'; run_sl" 2>&1
         echo "[exit=$?]")
-    printf '== %s\n%s\n--hash-- %s\n' "$name" "$(printf '%s' "$out" | cat -v)" "$(printf '%s' "$out" | sha256sum | cut -c1-16)"
+    printf '== %s\n%s\n--hash-- %s\n' "$name" "$(printf '%s' "$out" | LC_ALL=C cat -v)" "$(printf '%s' "$out" | sha256_16)"
 }
 
 D=$(pj "$HOME/Projects/demo") Y=$(pj "$HOME/Projects/dirty") U=$(pj "$HOME/Projects/uni")
@@ -114,9 +122,11 @@ case_ claude-cwd-spaces-dotdir X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$SP
 case_ claude-cwd-dot-config X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$DOT"'"},"cost":{"total_cost_usd":0.1}}'
 # Non-ASCII directories must come out the same whatever locale the shell has:
 # the inherited one (UTF-8 in WSL, C in Git Bash and bare containers), C, UTF-8.
+utf8_locale=C.UTF-8
+case "${OSTYPE:-}" in darwin*) utf8_locale=en_US.UTF-8 ;; esac
 case_ claude-cwd-unicode-dir-default-locale X=1 '{'"$OPUS"',"workspace":{"current_dir":"'"$UD"'"},"cost":{"total_cost_usd":0.1}}'
 case_ claude-cwd-unicode-dir-c-locale LC_ALL=C '{'"$OPUS"',"workspace":{"current_dir":"'"$UD"'"},"cost":{"total_cost_usd":0.1}}'
-case_ claude-cwd-unicode-dir-utf8-locale LC_ALL=C.UTF-8 '{'"$OPUS"',"workspace":{"current_dir":"'"$UD"'"},"cost":{"total_cost_usd":0.1}}'
+case_ claude-cwd-unicode-dir-utf8-locale "LC_ALL=$utf8_locale" '{'"$OPUS"',"workspace":{"current_dir":"'"$UD"'"},"cost":{"total_cost_usd":0.1}}'
 case_ claude-flag-claudecode CLAUDECODE=1 '{"model":{"display_name":"Opus 5.5"},"workspace":{"current_dir":"'"$P"'"}}'
 case_ claude-no-workspace-uses-pwd CLAUDECODE=1 '{'"$OPUS"',"cost":{"total_cost_usd":0.2}}'
 case_ agy-basic X=1 '{"model":{"display_name":"Gemini 3 Pro"},"cycle_mode":"plan","workspace":{"current_dir":"'"$D"'"},"sandbox":{"enabled":true},"subagents":[{"a":1},{"b":2}],"task_count":3,"cost":{"total_usd":0.5},"quota":{"gemini_5h":{"remaining_fraction":0.8},"gemini_weekly":{"remaining_fraction":0.35}}}'

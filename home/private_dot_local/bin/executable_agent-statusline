@@ -4,10 +4,22 @@
 set -euo pipefail
 
 # Shorten paths by character, not byte: in a C locale (Git Bash's default, and a
-# bare container's) a multibyte directory name would be cut in half.
-case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
-  *[Uu][Tt][Ff]-8* | *[Uu][Tt][Ff]8*) ;;
-  *) export LC_ALL=C.UTF-8 ;;
+# bare container's) a multibyte directory name would be cut in half. macOS has
+# en_US.UTF-8 rather than C.UTF-8 (plain UTF-8 is LC_CTYPE-only, not LC_ALL).
+case "${OSTYPE:-}" in
+  darwin*)
+    case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+      [Cc].[Uu][Tt][Ff]-8 | [Cc].[Uu][Tt][Ff]8) export LC_ALL=en_US.UTF-8 ;;
+      *[Uu][Tt][Ff]-8* | *[Uu][Tt][Ff]8*) ;;
+      *) export LC_ALL=en_US.UTF-8 ;;
+    esac
+    ;;
+  *)
+    case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+      *[Uu][Tt][Ff]-8* | *[Uu][Tt][Ff]8*) ;;
+      *) export LC_ALL=C.UTF-8 ;;
+    esac
+    ;;
 esac
 
 use_color=1
@@ -330,11 +342,32 @@ part() {
   parts+=("$REPLY")
 }
 
+# Single ASCII letter case helpers (macOS ships Bash 3.2, without ${v,,}/${v^^}).
+_lower_alpha="abcdefghijklmnopqrstuvwxyz"
+_upper_alpha="ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+lower_letter() {
+  local tail="${_upper_alpha#*"$1"}"
+  if [[ "$tail" != "$_upper_alpha" ]]; then
+    REPLY="${_lower_alpha:$((25 - ${#tail})):1}"
+  else
+    REPLY="$1"
+  fi
+}
+upper_letter() {
+  local tail="${_lower_alpha#*"$1"}"
+  if [[ "$tail" != "$_lower_alpha" ]]; then
+    REPLY="${_upper_alpha:$((25 - ${#tail})):1}"
+  else
+    REPLY="$1"
+  fi
+}
+
 norm_win_path() {
   REPLY="${1//\\//}"
   if [[ "$REPLY" =~ ^([A-Za-z]):(/.*)?$ ]]; then
-    local drive="${BASH_REMATCH[1],,}"
-    REPLY="/${drive}${BASH_REMATCH[2]}"
+    local drive_raw="${BASH_REMATCH[1]}" rest="${BASH_REMATCH[2]}"
+    lower_letter "$drive_raw"
+    REPLY="/${REPLY}${rest}"
   fi
   strip_reply
 }
@@ -350,16 +383,18 @@ home_win_path() {
   if [[ "$HOME" =~ ^/([A-Za-z])((/[^/]+)+)$ && -d "$HOME" &&
     "$HOME" != *[^\ -~]* && "$HOME" != *[\\:\*\?\"\<\>\|]* &&
     "$HOME/" != */./* && "$HOME/" != */../* ]]; then
-    local drive="${BASH_REMATCH[1]}" rest="${BASH_REMATCH[2]}" sub="" seg
+    local drive="${BASH_REMATCH[1]}" rest="${BASH_REMATCH[2]}" sub="" seg udrive
     local -a segs
-    if [[ "/$drive" -ef "${drive^^}:/" ]]; then
+    upper_letter "$drive"
+    udrive="$REPLY"
+    if [[ "/$drive" -ef "${udrive}:/" ]]; then
       IFS=/ read -ra segs <<<"${rest#/}"
       for seg in "${segs[@]}"; do
         sub+="/$seg"
         [[ -L "/$drive$sub" ]] && break
       done
       if [[ "$sub" == "$rest" && ! -L "/$drive$sub" ]]; then
-        REPLY="${drive^^}:$rest"
+        REPLY="${udrive}:$rest"
         return 0
       fi
     fi
@@ -426,11 +461,11 @@ parts=()
 # 1. Model (base) + cycle_mode (Agy)
 [[ -z "$model" ]] && model="agent"
 if [[ -n "$effort" ]]; then
-  low_model="${model,,}"
-  low_effort="${effort,,}"
-  if [[ "$low_model" != *"$low_effort"* ]]; then
+  shopt -s nocasematch
+  if [[ "$model" != *"$effort"* ]]; then
     model="$model ($effort)"
   fi
+  shopt -u nocasematch
 fi
 part '1;36' "$model"
 
