@@ -54,12 +54,12 @@ selected() {
     return 1
 }
 
-# Print "apt-name pixi-name commands module-names url env args tty", "-" for none.
+# Print "apt-name pixi-name commands module-names url env args tty os", "-" for none.
 # A script: path is returned as the url. for each selected package.
 packages() {
     sed 's/#.*//' "$list" | while read -r name rest; do
         [ -n "$name" ] || continue
-        apt=$name pixi=$name cmds='' mods='' tag='' url=- vars=- args=- tty=-
+        apt=$name pixi=$name cmds='' mods='' tag='' url=- vars=- args=- tty=- os=-
         for field in $rest; do
             case $field in
                 apt:*) apt=${field#apt:} ;;
@@ -67,6 +67,7 @@ packages() {
                 unless:*) cmds=${field#unless:} ;;
                 module:*) mods=${field#module:} ;;
                 tag:*) tag=${field#tag:} ;;
+                os:*) os=${field#os:} ;;
                 curl:*) url=${field#curl:} ;;
                 script:*) url=${field#script:} ;;
                 args:*) args=${field#args:} ;;
@@ -86,7 +87,7 @@ packages() {
         if [ -z "$mods" ]; then
             if [ "$pixi" = - ]; then mods=$name; else mods=$pixi,${cmds%%,*}; fi
         fi
-        echo "$apt $pixi $cmds $mods $url $vars $args $tty"
+        echo "$apt $pixi $cmds $mods $url $vars $args $tty $os"
     done
 }
 
@@ -229,6 +230,7 @@ pkg_name() {
 # Print the first environment module named like one of the arguments.
 # "module" is a shell function, so ask a login shell.
 find_module() {
+    [ -n "$has_module" ] || return 1
     for n in "$@"; do
         found=$(bash -lc 'type module >/dev/null 2>&1 && module -t avail "$1" 2>&1' _ "$n" 2>/dev/null |
             sed 's/(default)$//' | grep -iE "^$n(/[^ /:]+)?\$" | tail -n 1) || true
@@ -237,6 +239,18 @@ find_module() {
             return 0
         fi
     done
+    return 1
+}
+
+case $(uname -s) in
+    Linux) host_os=linux ;;
+    Darwin) host_os=macos ;;
+    *) host_os=other ;;
+esac
+
+os_matches() {
+    case $1 in '' | -) return 0 ;; esac
+    case ",$1," in *",$host_os,"*) return 0 ;; esac
     return 1
 }
 
@@ -249,10 +263,24 @@ if [ -z "$mode" ]; then
 fi
 echo "Installing with $mode${tags:+ (tags: $tags)}"
 
+has_module=
+if [ "$mode" != apt ] && bash -lc 'type module >/dev/null 2>&1' >/dev/null 2>&1; then
+    has_module=1
+fi
+
+if [ "$host_os" = macos ]; then
+    default_pnpm_home="$HOME/Library/pnpm"
+    default_fnm_dir="$HOME/Library/Application Support/fnm"
+else
+    default_pnpm_home="$HOME/.local/share/pnpm"
+    default_fnm_dir="${XDG_DATA_HOME:-$HOME/.local/share}/fnm"
+fi
+pnpm_home="${PNPM_HOME:-$default_pnpm_home}"
+fnm_dir="${FNM_DIR:-$default_fnm_dir}"
 # So tools installed earlier are found even if the shell does not list these.
-PATH="$PATH:$HOME/.local/bin:$HOME/.cargo/bin:${PIXI_HOME:-$HOME/.pixi}/bin:$HOME/.opencode/bin:${PNPM_HOME:-$HOME/.local/share/pnpm}/bin:${PNPM_HOME:-$HOME/.local/share/pnpm}"
+PATH="$PATH:$HOME/.local/bin:$HOME/.cargo/bin:${PIXI_HOME:-$HOME/.pixi}/bin:$HOME/.opencode/bin:$pnpm_home/bin:$pnpm_home"
 # fnm's default Node goes first, so installers that need it find it.
-PATH="${FNM_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/fnm}/aliases/default/bin:$PATH"
+PATH="$fnm_dir/aliases/default/bin:$PATH"
 export PATH
 
 wanted=$(packages)
@@ -266,7 +294,11 @@ nl='
 
 if [ "$mode" = apt ]; then
     install=
-    while read -r apt pixi cmds mods url vars args tty; do
+    while read -r apt pixi cmds mods url vars args tty os; do
+        if ! os_matches "$os"; then
+            skipped="$skipped  $(pkg_name "$apt" "$pixi" "$cmds"): $os only$nl"
+            continue
+        fi
         if [ "$apt" = - ]; then
             name=$(pkg_name "$apt" - "$cmds")
             if [ "$url" = - ] && [ "$pixi" != - ]; then
@@ -323,8 +355,12 @@ LIST
     done
 else
     ensure_pixi
-    while read -r apt pixi cmds mods url vars args tty <&3; do
+    while read -r apt pixi cmds mods url vars args tty os <&3; do
         name=$(pkg_name "$pixi" "$apt" "$cmds")
+        if ! os_matches "$os"; then
+            skipped="$skipped  $name: $os only$nl"
+            continue
+        fi
         case $pixi in
             *=*)
                 if pinned_present "$pixi"; then echo "present: $pixi"; else pixi_install "$pixi"; fi

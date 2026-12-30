@@ -83,7 +83,7 @@ function Parse-Packages([string]$Path) {
                     }
                     'args'   { $entry.Args = $v }
                     'tty'    { $entry.Tty = $v }
-                    { $_ -in 'apt', 'pixi', 'module', 'curl', 'script' } { }
+                    { $_ -in 'apt', 'pixi', 'module', 'curl', 'script', 'os' } { }
                     default  { throw "packages.txt: bad field '$field' for $name" }
                 }
             } else {
