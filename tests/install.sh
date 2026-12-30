@@ -150,7 +150,7 @@ echo "== the hpc MPI rows prefer the site's MVAPICH2 module, newest version"
 mkdir -p "$t/mpi/bin" "$t/mpi/px/bin"
 cp install.sh "$t/mpi/"
 grep -E '^(openmpi-bin|libopenmpi-dev) ' packages.txt | sed 's/unless:mpirun/unless:nonexistent_mpirun_cmd/; s/unless:mpicc/unless:nonexistent_mpicc_cmd/' >"$t/mpi/packages.txt"
-[ "$(wc -l <"$t/mpi/packages.txt")" = 2 ] || fail "expected two MPI rows in packages.txt"
+[ "$(wc -l <"$t/mpi/packages.txt")" -eq 2 ] || fail "expected two MPI rows in packages.txt"
 printf '#!/bin/sh\nexit 0\n' >"$t/mpi/px/bin/pixi"
 cat >"$t/mpi/bin/bash" <<'STUB'
 #!/bin/sh
@@ -280,7 +280,7 @@ chmod +x "$t/gv/px/bin/pixi"
 mkdir -p "$t/gv/repo"
 cp install.sh "$t/gv/repo/"
 grep '^graphviz ' packages.txt | sed 's/unless:dot/unless:nonexistent_dot_cmd/' >"$t/gv/repo/packages.txt"
-[ "$(wc -l <"$t/gv/repo/packages.txt")" = 1 ] || fail "expected one graphviz row in packages.txt"
+[ "$(wc -l <"$t/gv/repo/packages.txt")" -eq 1 ] || fail "expected one graphviz row in packages.txt"
 env -i HOME="$t/gv" PIXI_HOME="$t/gv/px" PATH="/usr/bin:/bin" "$t/gv/repo/install.sh" --pixi --dry-run --tags=dev >"$t/gv/out" || fail "graphviz dry run"
 grep -q 'would run: pixi global install graphviz$' "$t/gv/out" || fail "graphviz not installed from pixi"
 printf '#!/bin/sh
@@ -321,6 +321,13 @@ done
 if grep -q 'installers/' "$t/cloud/out"; then fail "cloud installer scheduled despite the tools"; fi
 
 echo "== hcloud.sh and cloudflared.sh install the pinned release after checking it"
+sha256() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | awk '{ print $1 }'
+    else
+        shasum -a 256 "$1" | awk '{ print $1 }'
+    fi
+}
 rel=$t/rel
 mkdir -p "$rel/bin" "$rel/src"
 printf '#!/bin/sh\necho "hcloud 1.2.3"\n' >"$rel/src/hcloud"
@@ -328,14 +335,20 @@ printf '#!/bin/sh\necho "cloudflared version 1.2.3 (built today)"\n' >"$rel/src/
 chmod +x "$rel/src/hcloud" "$rel/src/cloudflared"
 tar -czf "$rel/src/hcloud-linux-amd64.tar.gz" -C "$rel/src" hcloud
 cp "$rel/src/hcloud-linux-amd64.tar.gz" "$rel/src/hcloud-linux-arm64.tar.gz"
+cp "$rel/src/hcloud-linux-amd64.tar.gz" "$rel/src/hcloud-darwin-amd64.tar.gz"
+cp "$rel/src/hcloud-linux-amd64.tar.gz" "$rel/src/hcloud-darwin-arm64.tar.gz"
 cp "$rel/src/cloudflared" "$rel/src/cloudflared-linux-amd64"
 cp "$rel/src/cloudflared" "$rel/src/cloudflared-linux-arm64"
-hsum=$(sha256sum "$rel/src/hcloud-linux-amd64.tar.gz" | awk '{ print $1 }')
-csum=$(sha256sum "$rel/src/cloudflared" | awk '{ print $1 }')
-printf '%s  hcloud-linux-amd64.tar.gz\n%s  hcloud-linux-arm64.tar.gz\n' "$hsum" "$hsum" >"$rel/src/checksums.txt"
-# The API returns the release notes as one JSON string.
-printf '{"body":"### SHA256 Checksums:\\ncloudflared-fips-linux-amd64: %s\\ncloudflared-linux-amd64: %s\\ncloudflared-linux-amd64.deb: %s\\ncloudflared-linux-arm64: %s\\n"}\n' \
-    "$(printf %064d 0)" "$csum" "$(printf %064d 0)" "$csum" >"$rel/src/release.json"
+tar -czf "$rel/src/cloudflared-darwin-amd64.tgz" -C "$rel/src" cloudflared
+cp "$rel/src/cloudflared-darwin-amd64.tgz" "$rel/src/cloudflared-darwin-arm64.tgz"
+hsum=$(sha256 "$rel/src/hcloud-linux-amd64.tar.gz")
+csum=$(sha256 "$rel/src/cloudflared")
+printf '%s  hcloud-linux-amd64.tar.gz\n%s  hcloud-linux-arm64.tar.gz\n%s  hcloud-darwin-amd64.tar.gz\n%s  hcloud-darwin-arm64.tar.gz\n' \
+    "$hsum" "$hsum" "$hsum" "$hsum" >"$rel/src/checksums.txt"
+# The API returns the release notes as one JSON string. For Darwin .tgz assets,
+# Cloudflare's release notes publish the checksum of the extracted binary.
+printf '{"body":"### SHA256 Checksums:\\ncloudflared-darwin-amd64.tgz: %s\\ncloudflared-darwin-arm64.tgz: %s\\ncloudflared-fips-linux-amd64: %s\\ncloudflared-linux-amd64: %s\\ncloudflared-linux-amd64.deb: %s\\ncloudflared-linux-arm64: %s\\n"}\n' \
+    "$csum" "$csum" "$(printf %064d 0)" "$csum" "$(printf %064d 0)" "$csum" >"$rel/src/release.json"
 cat >"$rel/bin/curl" <<'STUB'
 #!/bin/sh
 # curl -fsSL <url> -o <file>
@@ -347,30 +360,50 @@ case $2 in
     *) exit 22 ;;
 esac
 STUB
-chmod +x "$rel/bin/curl"
-relenv() { env -i HOME="$rel/home" SRC="$rel/src" STUB_LOG="$rel/log" PATH="$rel/bin:/usr/bin:/bin" "$@"; }
-: >"$rel/log"
-relenv HCLOUD_VERSION=1.2.3 sh installers/hcloud.sh >"$rel/h1" || fail "hcloud.sh first run"
-relenv CLOUDFLARED_VERSION=1.2.3 sh installers/cloudflared.sh >"$rel/c1" || fail "cloudflared.sh first run"
-[ "$("$rel/home/.local/bin/hcloud")" = "hcloud 1.2.3" ] || fail "hcloud not installed"
-[ "$("$rel/home/.local/bin/cloudflared")" = "cloudflared version 1.2.3 (built today)" ] || fail "cloudflared not installed"
-grep -q '/releases/download/v1.2.3/hcloud-linux-' "$rel/log" || fail "hcloud.sh did not ask for v1.2.3"
-grep -q '/releases/download/1.2.3/cloudflared-linux-' "$rel/log" || fail "cloudflared.sh did not ask for 1.2.3"
-calls=$(wc -l <"$rel/log")
-relenv HCLOUD_VERSION=1.2.3 sh installers/hcloud.sh >"$rel/h2" || fail "hcloud.sh second run"
-relenv CLOUDFLARED_VERSION=1.2.3 sh installers/cloudflared.sh >"$rel/c2" || fail "cloudflared.sh second run"
-grep -qx 'present: hcloud 1.2.3' "$rel/h2" || fail "hcloud.sh did not recognise its install"
-grep -qx 'present: cloudflared 1.2.3' "$rel/c2" || fail "cloudflared.sh did not recognise its install"
-[ "$(wc -l <"$rel/log")" = "$calls" ] || fail "an installed tool was downloaded again"
+cat >"$rel/bin/uname" <<'STUB'
+#!/bin/sh
+case ${1:-} in
+    -s) echo "${FAKE_OS:-Linux}" ;;
+    -m) echo "${FAKE_ARCH:-x86_64}" ;;
+    *) exit 1 ;;
+esac
+STUB
+chmod +x "$rel/bin/curl" "$rel/bin/uname"
+for pair in Linux:linux:x86_64:amd64 Darwin:darwin:arm64:arm64; do
+    os=${pair%%:*}; rest=${pair#*:}
+    os_l=${rest%%:*}; rest=${rest#*:}
+    arch_m=${rest%%:*}; arch_a=${rest#*:}
+    relenv() { env -i HOME="$rel/home-$os_l" SRC="$rel/src" STUB_LOG="$rel/log-$os_l" FAKE_OS="$os" FAKE_ARCH="$arch_m" PATH="$rel/bin:/usr/bin:/bin" "$@"; }
+    : >"$rel/log-$os_l"
+    relenv HCLOUD_VERSION=1.2.3 sh installers/hcloud.sh >"$rel/h1-$os_l" || fail "hcloud.sh $os first run"
+    relenv CLOUDFLARED_VERSION=1.2.3 sh installers/cloudflared.sh >"$rel/c1-$os_l" || fail "cloudflared.sh $os first run"
+    [ "$("$rel/home-$os_l/.local/bin/hcloud")" = "hcloud 1.2.3" ] || fail "hcloud not installed ($os)"
+    [ "$("$rel/home-$os_l/.local/bin/cloudflared")" = "cloudflared version 1.2.3 (built today)" ] || fail "cloudflared not installed ($os)"
+    grep -q "/releases/download/v1.2.3/hcloud-$os_l-$arch_a.tar.gz" "$rel/log-$os_l" || fail "hcloud.sh did not ask for $os_l-$arch_a"
+    case $os_l in
+        linux) cf_asset="cloudflared-linux-$arch_a" ;;
+        darwin) cf_asset="cloudflared-darwin-$arch_a.tgz" ;;
+    esac
+    grep -q "/releases/download/1.2.3/$cf_asset" "$rel/log-$os_l" || fail "cloudflared.sh did not ask for $cf_asset"
+    calls=$(wc -l <"$rel/log-$os_l")
+    relenv HCLOUD_VERSION=1.2.3 sh installers/hcloud.sh >"$rel/h2-$os_l" || fail "hcloud.sh $os second run"
+    relenv CLOUDFLARED_VERSION=1.2.3 sh installers/cloudflared.sh >"$rel/c2-$os_l" || fail "cloudflared.sh $os second run"
+    grep -qx 'present: hcloud 1.2.3' "$rel/h2-$os_l" || fail "hcloud.sh did not recognise its install ($os)"
+    grep -qx 'present: cloudflared 1.2.3' "$rel/c2-$os_l" || fail "cloudflared.sh did not recognise its install ($os)"
+    [ "$(wc -l <"$rel/log-$os_l")" -eq "$calls" ] || fail "an installed tool was downloaded again ($os)"
+done
 # A checksum that does not match must install nothing.
 zeros=$(printf %064d 0)
 sed "s/^[0-9a-f]\{64\}/$zeros/" "$rel/src/checksums.txt" >"$rel/src/checksums.bad"
 mv "$rel/src/checksums.bad" "$rel/src/checksums.txt"
 sed "s/: [0-9a-f]\{64\}/: $zeros/g" "$rel/src/release.json" >"$rel/src/release.bad"
 mv "$rel/src/release.bad" "$rel/src/release.json"
-if relenv HOME="$rel/bad" HCLOUD_VERSION=1.2.3 sh installers/hcloud.sh >/dev/null 2>&1; then fail "hcloud.sh accepted a bad checksum"; fi
-if relenv HOME="$rel/bad" CLOUDFLARED_VERSION=1.2.3 sh installers/cloudflared.sh >/dev/null 2>&1; then fail "cloudflared.sh accepted a bad checksum"; fi
-[ ! -e "$rel/bad/.local/bin/hcloud" ] && [ ! -e "$rel/bad/.local/bin/cloudflared" ] || fail "a failed install left a binary"
+for os in Linux Darwin; do
+    badenv() { env -i HOME="$rel/bad-$os" SRC="$rel/src" STUB_LOG="$rel/log-bad" FAKE_OS="$os" FAKE_ARCH=x86_64 PATH="$rel/bin:/usr/bin:/bin" "$@"; }
+    if badenv HCLOUD_VERSION=1.2.3 sh installers/hcloud.sh >/dev/null 2>&1; then fail "hcloud.sh accepted a bad checksum ($os)"; fi
+    if badenv CLOUDFLARED_VERSION=1.2.3 sh installers/cloudflared.sh >/dev/null 2>&1; then fail "cloudflared.sh accepted a bad checksum ($os)"; fi
+    [ ! -e "$rel/bad-$os/.local/bin/hcloud" ] && [ ! -e "$rel/bad-$os/.local/bin/cloudflared" ] || fail "a failed install left a binary ($os)"
+done
 
 # Needs current apt lists, so only on request.
 if [ "${CHECK_APT_NAMES:-}" = 1 ]; then
