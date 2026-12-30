@@ -31,16 +31,25 @@ if have zsh; then
     [ ! -s "$t/err" ] || { cat "$t/err" >&2; fail "zsh printed errors"; }
     # Key bindings need a terminal; script provides one.
     if have fzf && have script; then
-        env -i HOME="$t/dot" PATH="$PATH" TERM=xterm SHELL=/bin/sh \
-            script -qec "zsh -ic 'bindkey \"^R\"'" /dev/null </dev/null |
-            grep -q fzf-history-widget || fail "fzf not bound to Ctrl-R"
+        if [ "$(uname -s)" = Darwin ]; then
+            env -i HOME="$t/dot" PATH="$PATH" TERM=xterm SHELL=/bin/sh \
+                script -q /dev/null zsh -ic 'bindkey "^R"' </dev/null
+        else
+            env -i HOME="$t/dot" PATH="$PATH" TERM=xterm SHELL=/bin/sh \
+                script -qec "zsh -ic 'bindkey \"^R\"'" /dev/null </dev/null
+        fi | grep -q fzf-history-widget || fail "fzf not bound to Ctrl-R"
     fi
-    env -i HOME="$t/dot" PATH="$PATH" TERM=dumb zsh -ic "bindkey '^[[1;5D'; bindkey '^[[1;5C'" >"$t/keys" 2>/dev/null
-    grep -q ' backward-word$' "$t/keys" && grep -q ' forward-word$' "$t/keys" || fail "Ctrl-arrow bindings"
+    env -i HOME="$t/dot" PATH="$PATH" TERM=dumb zsh -ic "bindkey '^[[1;5D'; bindkey '^[[1;5C'; bindkey '^[[1;3D'; bindkey '^[[1;3C'" >"$t/keys" 2>/dev/null
+    [ "$(grep -c ' backward-word$' "$t/keys")" -eq 2 ] && [ "$(grep -c ' forward-word$' "$t/keys")" -eq 2 ] || fail "Ctrl/Option-arrow bindings"
     env -i HOME="$t/dot" PATH="$PATH" TERM=dumb zsh -ic "bindkey '^[[3~'; bindkey '^[[3;5~'; bindkey '^[[H'; bindkey '^[[F'" >"$t/nav" 2>/dev/null
     grep -q ' delete-char$' "$t/nav" && grep -q ' kill-word$' "$t/nav" &&
         grep -q ' beginning-of-line$' "$t/nav" && grep -q ' end-of-line$' "$t/nav" ||
         fail "Delete/Home/End bindings"
+    mkdir -p "$t/pnpm-mac/Library/pnpm"
+    cp home/dot_zshrc "$t/pnpm-mac/.zshrc"
+    pnpm_out=$(env -i HOME="$t/pnpm-mac" PATH="$PATH" TERM=dumb zsh -ic 'printf "%s\n%s\n" "$PNPM_HOME" "$PATH"' 2>/dev/null)
+    printf '%s\n' "$pnpm_out" | grep -qxF "$t/pnpm-mac/Library/pnpm" || fail "zsh macOS PNPM_HOME not detected"
+    printf '%s\n' "$pnpm_out" | grep -qF "$t/pnpm-mac/Library/pnpm:" || fail "zsh macOS PNPM_HOME not on PATH"
     mkdir -p "$t/lmod/init"
     printf 'module() { echo "mod:$*"; }\n' >"$t/lmod/init/zsh"
     mod_out=$(env -i HOME="$t/dot" PATH="$PATH" LMOD_PKG="$t/lmod" TERM=dumb zsh -ic "module avail" 2>/dev/null)

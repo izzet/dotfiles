@@ -32,8 +32,15 @@ if have chezmoi; then
     cmp -s home/private_dot_ssh/private_config "$t/dot/.ssh/config" || fail ".ssh/config differs from the source"
     cmp -s home/private_dot_config/nvim/init.lua "$t/dot/.config/nvim/init.lua" || fail "nvim init.lua differs from the source"
     # ~/.config and ~/.local are private (0700); their subdirectories are not.
+    file_mode() {
+        if [ "$(uname -s)" = Darwin ]; then
+            stat -f %Lp "$1"
+        else
+            stat -c %a "$1"
+        fi
+    }
     for d in .config .local; do
-        [ "$(stat -c %a "$t/dot/$d")" = 700 ] || fail "$d is not private (0700)"
+        [ "$(file_mode "$t/dot/$d")" = 700 ] || fail "$d is not private (0700)"
     done
 
     echo "== every agent gets the same instructions, pointing at this repo"
