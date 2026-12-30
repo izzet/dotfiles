@@ -2,7 +2,7 @@
 
 Managed with [chezmoi](https://www.chezmoi.io). Files under `home/` map to `~`.
 Written for Debian and Ubuntu (including WSL and ChromeOS Linux), clusters
-without root, and native Windows.
+without root, macOS, and native Windows.
 
 These are personal: `.gitconfig` carries my name and email, so change it if you
 reuse them.
@@ -78,11 +78,15 @@ worktrees directory.
 ## What gets installed
 
 `install.sh` reads `packages.txt`. It uses apt if you have root on Debian or
-Ubuntu, and pixi otherwise; force one with `--apt` or `--pixi`. Running it again
-only installs what is missing and upgrades nothing.
+Ubuntu, and pixi otherwise (including on macOS and clusters); force one with
+`--apt` or `--pixi`. Running it again only installs what is missing and upgrades
+nothing. On macOS, Linux-only rows (`os:linux`) are skipped automatically, and
+Homebrew is left for machine-specific extras (initialized in `~/.zshrc.local` if
+used).
 
 `bat` (files) and `delta` (diffs, and Git's pager) share the Catppuccin Mocha
-theme. Linux takes both from pixi at a pinned version, even where apt has them.
+theme. Linux and macOS take both from pixi at a pinned version, even where apt
+has them.
 
     ./install.sh                      # untagged packages only
     ./install.sh --tags=hpc,perf      # plus tagged groups
@@ -108,7 +112,7 @@ avoid repeating tags on a machine.
   tree-sitter CLI come from pixi on every machine, and Node.js is set by
   `NODE_VERSION`. To upgrade,
   change `packages.txt` and rerun. Projects can still pick their own Node with
-  `.nvmrc`. On Linux, `HCLOUD_VERSION` and
+  `.nvmrc`. On Linux and macOS, `HCLOUD_VERSION` and
   `CLOUDFLARED_VERSION` set what a machine without them installs; one that
   already has the tool keeps it (delete `~/.local/bin/hcloud` to move it).
   hcloud's contexts hold API tokens in `~/.config/hcloud/cli.toml`, which is
@@ -159,18 +163,18 @@ ChromeOS that kept copies inside Linux, and removing `xclip` fixed it.
 
 ## Tests
 
-Four suites, each a `.sh` for Linux and a `.ps1` for Windows. They install
-nothing; tools that are missing are skipped locally and are an error when
-`CI=true`.
+Four suites, each a `.sh` for Linux and macOS and a `.ps1` for Windows. They
+install nothing; tools that are missing are skipped locally and are an error
+when `CI=true`.
 
     ./tests/install.sh      # install.sh and installers/, against stubbed apt, pixi and curl
     ./tests/config.sh       # the zsh, tmux, nvim, ssh and git configs load
     ./tests/chezmoi.sh      # what chezmoi apply writes, merges and leaves alone
     ./tests/statusline.sh   # the agent statusline renders the same everywhere
 
-CI runs the `.sh` suites on Debian trixie and the `.ps1` ones on Windows, each as
-its own step. `tests/helpers.*` is shared setup, and `tests/statusline.golden` is
-the output both platforms must print.
+CI runs the `.sh` suites on Debian trixie and macOS, and the `.ps1` ones on
+Windows, each as its own step. `tests/helpers.*` is shared setup, and
+`tests/statusline.golden` is the output every platform must print.
 - **AI attribution:** `chezmoi apply` sets Claude Code's `attribution` in
   `~/.claude/settings.json` so commits and pull requests carry no
   `Co-Authored-By` trailer, "Generated with Claude Code" footer or session link.
