@@ -205,6 +205,9 @@ env -i HOME="$t/pnpm-mac" PIXI_HOME="$t/pnpm-mac/.pixi" PATH="$t/pnpm-mac/bin:/u
 grep -qx 'present: pnpm' "$t/pnpm-mac/out" || fail "pnpm under ~/Library/pnpm not detected"
 if grep -q 'get.pnpm.io' "$t/pnpm-mac/out"; then fail "pnpm installer scheduled on macOS despite binary"; fi
 
+echo "== fnm installer skips Homebrew so macOS installs into ~/.local/bin"
+grep -Eq '^fnm[[:space:]].*--force-no-brew' packages.txt || fail "fnm row must pass --force-no-brew"
+
 echo "== os:linux packages are skipped on macOS and installed on Linux"
 mkdir -p "$t/os/bin" "$t/os/px/bin"
 cp install.sh "$t/os/"
