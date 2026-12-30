@@ -194,6 +194,44 @@ env -i HOME="$t/pnpm" PIXI_HOME="$t/pnpm/.pixi" PATH="/usr/bin:/bin" "$repo/inst
 grep -qx 'present: pnpm' "$t/pnpm/out" || fail "pnpm under PNPM_HOME/bin not detected"
 if grep -q 'get.pnpm.io' "$t/pnpm/out"; then fail "pnpm installer scheduled despite binary"; fi
 
+echo "== pnpm under ~/Library/pnpm is detected as present on macOS"
+mkdir -p "$t/pnpm-mac/Library/pnpm" "$t/pnpm-mac/.local/bin" "$t/pnpm-mac/.pixi/bin" "$t/pnpm-mac/bin"
+printf '#!/bin/sh\nexit 0\n' >"$t/pnpm-mac/Library/pnpm/pnpm"
+printf '#!/bin/sh\nexit 0\n' >"$t/pnpm-mac/.local/bin/fnm"
+printf '#!/bin/sh\nexit 0\n' >"$t/pnpm-mac/.pixi/bin/pixi"
+printf '#!/bin/sh\necho Darwin\n' >"$t/pnpm-mac/bin/uname"
+chmod +x "$t/pnpm-mac/Library/pnpm/pnpm" "$t/pnpm-mac/.local/bin/fnm" "$t/pnpm-mac/.pixi/bin/pixi" "$t/pnpm-mac/bin/uname"
+env -i HOME="$t/pnpm-mac" PIXI_HOME="$t/pnpm-mac/.pixi" PATH="$t/pnpm-mac/bin:/usr/bin:/bin" "$repo/install.sh" --pixi --dry-run --tags=node >"$t/pnpm-mac/out" || fail "macOS pnpm dry run"
+grep -qx 'present: pnpm' "$t/pnpm-mac/out" || fail "pnpm under ~/Library/pnpm not detected"
+if grep -q 'get.pnpm.io' "$t/pnpm-mac/out"; then fail "pnpm installer scheduled on macOS despite binary"; fi
+
+echo "== os:linux packages are skipped on macOS and installed on Linux"
+mkdir -p "$t/os/bin" "$t/os/px/bin"
+cp install.sh "$t/os/"
+cat >"$t/os/packages.txt" <<'EOF'
+linuxonly os:linux unless:nonexistent_linuxonly_cmd
+everywhere unless:nonexistent_everywhere_cmd
+EOF
+printf '#!/bin/sh\nexit 0\n' >"$t/os/px/bin/pixi"
+cat >"$t/os/bin/uname" <<'STUB'
+#!/bin/sh
+echo "${FAKE_OS:-Linux}"
+STUB
+chmod +x "$t/os/px/bin/pixi" "$t/os/bin/uname"
+env -i HOME="$t/os" PIXI_HOME="$t/os/px" FAKE_OS=Darwin PATH="$t/os/bin:/usr/bin:/bin" "$t/os/install.sh" --pixi --dry-run >"$t/os/mac" || fail "os:linux macOS dry run"
+grep -qx 'would run: pixi global install everywhere' "$t/os/mac" || fail "everywhere not scheduled on macOS"
+if grep -q 'pixi global install linuxonly' "$t/os/mac"; then fail "linux-only package scheduled on macOS"; fi
+grep -qF '  linuxonly: linux only' "$t/os/mac" || fail "linux-only package not listed under Skipped on macOS"
+env -i HOME="$t/os" PIXI_HOME="$t/os/px" FAKE_OS=Linux PATH="$t/os/bin:/usr/bin:/bin" "$t/os/install.sh" --pixi --dry-run >"$t/os/lin" || fail "os:linux Linux dry run"
+grep -qx 'would run: pixi global install linuxonly' "$t/os/lin" || fail "linux-only package not scheduled on Linux"
+grep -qx 'would run: pixi global install everywhere' "$t/os/lin" || fail "everywhere not scheduled on Linux"
+# Real packages.txt: Linux-only perf/hpc/cpp packages must be skipped on macOS.
+env -i HOME="$t/os" PIXI_HOME="$t/os/px" FAKE_OS=Darwin PATH="$t/os/bin:/usr/bin:/bin" "$repo/install.sh" --pixi --dry-run --tags=perf,hpc,cpp >"$t/os/real-mac" || fail "real packages.txt macOS dry run"
+for pkg in linux-perf valgrind strace sysstat numactl mold; do
+    if grep -q "pixi global install $pkg" "$t/os/real-mac"; then fail "$pkg scheduled on macOS"; fi
+    grep -qF "  $pkg: linux only" "$t/os/real-mac" || fail "$pkg not skipped on macOS"
+done
+
 echo "== pixi-installed zsh plugins are detected as present"
 mkdir -p "$t/zshplug/px/bin" "$t/zshplug/px/envs/zsh-autosuggestions/share/zsh/plugins/zsh-autosuggestions"
 cp install.sh "$t/zshplug/"
