@@ -11,7 +11,7 @@ permissions:
 # Each suite is its own step and runs even if an earlier one failed, so one
 # failure does not hide the others.
 jobs:
-  test:
+  linux:
     runs-on: ubuntu-latest
     # Same release as the Chromebook's Linux environment.
     container: debian:trixie
