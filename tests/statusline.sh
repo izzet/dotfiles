@@ -203,6 +203,13 @@ EOF
 )
 [ "$claude_tr_eff" = "Opus 5.5 (low) · ~/proj · \$0.10" ] || fail "claude transcript effort: $claude_tr_eff"
 
+# The level in the payload is the one in use, so it beats every fallback.
+claude_in_eff=$(NO_COLOR=1 HOME="$t/claude" CLAUDE_CODE_EFFORT_LEVEL=max "$repo/home/private_dot_local/bin/executable_agent-statusline" <<EOF
+{"model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},"effort":{"level":"medium"},"transcript_path":"$t/claude/transcript.jsonl","workspace":{"current_dir":"$t/claude/proj"},"cost":{"total_cost_usd":0.1}}
+EOF
+)
+[ "$claude_in_eff" = "Opus 5.5 (medium) · ~/proj · \$0.10" ] || fail "claude effort.level: $claude_in_eff"
+
 agy_out=$(NO_COLOR=1 HOME=/home/testuser "$repo/home/private_dot_local/bin/executable_agent-statusline" <<'EOF'
 {"model":{"display_name":"Gemini 4 Hydrogen","effort":"medium"},"cycle_mode":"auto","workspace":{"current_dir":"/home/testuser/projects/app"},"vcs":{"branch":"main","dirty":true},"context_window":{"used_percentage":14.2},"quota":{"gemini-5h":{"remaining_fraction":0.94},"gemini-weekly":{"remaining_fraction":0.90}},"sandbox":{"enabled":true},"subagents":[{"id":"a1"},{"id":"a2"}],"task_count":1,"cost":{"total_usd":0.4213}}
 EOF
